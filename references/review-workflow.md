@@ -101,7 +101,24 @@ lint 的「引用完整性」表示脚注或来源关联不完整，尚未核对
 
 脚本候选先交由 Agent 阅读上下文，不逐条要求用户判断。明确的泛指表达（如「提出一个问题」）、作者自行组织的条目数与编号，由 Agent 核对语义或本页清单；归属于来源作者的分类仍须核对原文。译文数量核对原文计数对象、条件与单位。仅剩来源缺口、冲突、需要补充材料或超出授权的内容取舍时，才向用户提交具体决策项。不能因总告警数减少而宣称事实已验证。
 
-复核绑定整页、直接及传递来源内容指纹和检查器规则指纹；任一变化、读取不完整或原文片段失效均不复用。纯导航调整也可能使整页指纹变化，这种保守失效优先于误用旧结论。未出现在本次范围内的记录提示为未复用，不代表其事实结论被否定；导出只包含当前扫描候选，不能直接覆盖全库旧记录。
+复核绑定当前页面、直接与传递来源的正文和语义元数据，以及检查器规则。正文逐字节使用共享的 `body_sha256`，再与语义字段共同计算依赖指纹。主张位置按正文相对行绑定，记录的 `line` 供原文件定位，lint 总是显示当前文件行号。读取不完整或实引证据失效时重新复核。未出现在本次范围内的记录提示为未复用，不代表其事实结论被否定；导出只包含当前扫描候选，不能直接覆盖全库旧记录。
+
+#### 依赖指纹中的 frontmatter
+
+| 字段 | 处理及理由 |
+| --- | --- |
+| `timestamp`、`captured_at`、`collected_at`、`created`、`updated`、`verified_at`、`last_reviewed`、`generated.at` | 采集、建页、刷新与核验日期属于维护记录。复核显式引用某个元数据字段时，仍逐字段验证其原值。 |
+| `verified[].by/at`、`synthesis.reviewed_sha256/reviewed_in`、`synthesis.deferred[].name/type/aliases/reason/next_when` | 分别描述核验事件、提炼轮次和待办事项。维护这些记录不改变已引用事实。带未知键的事件或待办条目整体保留。 |
+| `body_sha256`、`sources[].body_sha256`、`sources[].fragments[].sha256/line/end_line` | 存储的是上次读取时的校验值或位置。复核使用实际正文重新计算。 |
+| `sources`、其条目中的 `id/source_id/resource/historical` 和 `fragments[].heading` | 来源清单的成员、顺序、路径、指代、历史状态和章节共同界定证据范围。 |
+| `type/title/description/tags/aliases/domain/status/stale_after/okf_version`、`generated.by`、`note` | 页面身份、描述、检索名称、适用状态、格式、生成者及附注可能改变解释。 |
+| `source_id/source_version/supersedes/resource/source_url/canonical_url/resolved_url/short_url/share_url/related_audio`、`note_id/video_id` | 标识内容、来源版本、媒体与引用目标。 |
+| `author/author_id/author_uid/author_unique_id/channel/channel_id`、`published/published_date/published_at/publication_date`、`duration/duration_seconds/video_duration` | 作者归属、发布日期和时长可以直接支撑主张。 |
+| `source_file_path/source_capture_path/source_file_sha256/source_snapshot/source_snapshot_sha256/source_metadata_snapshot/content_sha256` | 标识外部原件、快照和完整性，换源可能影响证据。 |
+| `source_media_type/source_encoding/extraction_version/collection_method/collector_instance/transcription_method/subtitle_language/subtitle_track/subtitle_type` | 记录采集、解码、转录与字幕的来源和方式。 |
+| 其余自定义字段及嵌套键 | 保守纳入指纹，避免忽略尚未分类的语义变化。 |
+
+从整文件哈希版本升级时，在旧记录有效的知识库快照上运行 `python3 scripts/migrate_review_fingerprints.py <知识库> <库外复核文件>`。工具逐条检查旧身份和所有依赖的整文件哈希，再用完整 lint 验证新记录。成功后在原文件旁独占创建 `.pre-body.bak` 备份并原子替换，只更新已有记录的 `id/dependencies/rules`。新发现的主张留在待复核队列。旧快照不匹配时，须找回哈希相符的内容或重新核验。
 
 有效正式记录在工作台显示为「已复核」，提议显示为「待人工确认」并继续计入待复核。所有证据诊断均接受 `supported`、`non-quantity`、`author-structure` 三种有效终局结论。直接陈述取得结论即可降级，派生或近似主张还须有有效的 `human_confirmation`。原为 🟡 的告警须全部候选符合条件才降为 🔵，即使剩下的待办候选原为蓝色建议也须等其结案。记录失效后按原始诊断定级。原始诊断、告警数和未定位回查队列均保留。它是有依据的复核结果展示，不是脚本的事实认证，也不是通用词语豁免。校准值和派生值缺少实际来源时保持 `pending`，不能通过复核文件绕过补充来源的要求。
 

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from wiki_metadata import parse_datetime, split_frontmatter
+from wiki_metadata import body_sha256, parse_datetime, split_frontmatter
 from wiki_rule_fingerprint import checker_fingerprint
 from wiki_review_policy import (REVIEW_FIELDS, REVIEW_POLICY, apply_review_severity,
                                 claim_category, validate_review_policy)
@@ -47,6 +47,57 @@ def valid_evidence(evidence, finding, snapshot, metadata_cache):
 
 def digest(value):
     return hashlib.sha256(value.encode('utf-8')).hexdigest()
+
+
+def without_keys(mapping, keys):
+    return {key: value for key, value in mapping.items() if key not in keys}
+
+
+def omit_workflow_entries(metadata, field, known_keys):
+    if isinstance(metadata.get(field), list):
+        unknown = [item for item in metadata.pop(field)
+                   if not isinstance(item, dict) or not item.keys() <= known_keys]
+        if unknown:
+            metadata[field] = unknown
+
+
+def semantic_source(source):
+    if not isinstance(source, dict):
+        return source
+    projected = without_keys(source, {'body_sha256'})
+    if isinstance(projected.get('fragments'), list):
+        projected['fragments'] = [without_keys(item, {'sha256', 'line', 'end_line'})
+                                  if isinstance(item, dict) else item for item in projected['fragments']]
+    return projected
+
+
+def dependency_fingerprint(text, parsed):
+    """Hash the exact body and conservative semantic frontmatter projection."""
+    _, metadata, body, error = parsed
+    if error:
+        return body_sha256(text)  # No trustworthy metadata boundary.
+    semantic = without_keys(metadata, {'timestamp', 'captured_at', 'collected_at', 'verified_at',
+                                       'last_reviewed', 'created', 'updated', 'body_sha256'})
+    if isinstance(semantic.get('generated'), dict):
+        generated = without_keys(semantic.pop('generated'), {'at'})
+        if generated:
+            semantic['generated'] = generated
+    if isinstance(semantic.get('synthesis'), dict):
+        synthesis = without_keys(semantic.pop('synthesis'), {'reviewed_sha256', 'reviewed_in'})
+        omit_workflow_entries(synthesis, 'deferred', {'name', 'type', 'aliases', 'reason', 'next_when'})
+        if synthesis:
+            semantic['synthesis'] = synthesis
+    omit_workflow_entries(semantic, 'verified', {'by', 'at'})
+    if isinstance(semantic.get('sources'), list):
+        semantic['sources'] = [semantic_source(source) for source in semantic['sources']]
+    header = yaml.safe_dump(semantic, sort_keys=True, allow_unicode=True)
+    return digest(body_sha256(body) + '\n' + header)
+
+
+def review_id(identity, body_line):
+    # Absolute line is display metadata. The body-relative line binds the occurrence.
+    return digest(json.dumps({**without_keys(identity, {'line'}), 'body_line': body_line},
+                             ensure_ascii=False, sort_keys=True))
 
 
 def load_reviews(path):
@@ -100,7 +151,9 @@ def annotate_reviews(all_issues, snapshot, records, rules_fingerprint):
     """Bind each decision to the whole page, dependency chain and checker rules."""
     prior = {record['id']: record for record in records}
     exported, used = {}, set()
-    hashes = {path: digest(text) for path, text in snapshot.originals.items()}
+    cache = getattr(snapshot, 'parsed', {})
+    hashes = {path: dependency_fingerprint(text, cache.get(text) or split_frontmatter(text))
+              for path, text in snapshot.originals.items()}
     metadata_cache = {}
     compatible_rules = compatible_review_rules(rules_fingerprint)
     legacy_rules = legacy_review_rules()
@@ -122,7 +175,8 @@ def annotate_reviews(all_issues, snapshot, records, rules_fingerprint):
             identity = {'page': path, 'claim': detail['claim'], 'kind': detail['kind'],
                         'context': detail['context'], 'line': detail.get('line', finding.get('line')),
                         'dependencies': {p: hashes.get(p) for p in dependencies}, 'rules': rules_fingerprint}
-            key = digest(json.dumps(identity, ensure_ascii=False, sort_keys=True))
+            body_line = identity['line'] - snapshot.documents.get(path, {}).get('body_start_line', 1) + 1
+            key = review_id(identity, body_line)
             record = {'id': key, **identity, 'status': 'pending', 'reason': '',
                       'reviewer': '', 'reviewed_at': '', 'evidence': [],
                       'review_policy': REVIEW_POLICY, 'category': category,
@@ -138,12 +192,12 @@ def annotate_reviews(all_issues, snapshot, records, rules_fingerprint):
             if old is None:
                 for rules in compatible_rules:
                     legacy_identity = {**identity, 'rules': rules}
-                    legacy_key = digest(json.dumps(legacy_identity, ensure_ascii=False, sort_keys=True))
+                    legacy_key = review_id(legacy_identity, body_line)
                     legacy = prior.get(legacy_key)
                     if legacy and legacy['status'] != 'pending':
                         old, identity, key = legacy, legacy_identity, legacy_key
                         break
-            if old and complete and all(old.get(k) == v for k, v in identity.items()):
+            if old and complete and all(old.get(k) == v for k, v in identity.items() if k != 'line'):
                 evidence_valid = all(valid_evidence(evidence, finding, snapshot, metadata_cache)
                                      for evidence in old.get('evidence', []))
                 policy_valid = (old.get('review_policy') == REVIEW_POLICY and old.get('category') == category)
