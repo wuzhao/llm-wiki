@@ -37,7 +37,7 @@ metadata:
 1. 能力声明真实：声明与实现一致。
 2. 前置检查硬校验：非 init 场景缺结构即停止。
 3. YAML frontmatter 遵循 OKF 0.2：概念文档仅 `type` 始终必填，raw、wiki 与系统页分别使用 `references/okf-frontmatter.md` 定义的 profile。
-4. lint 自动修复边界：默认 report-only；显式 `--fix` 才对安全子集自动补齐。raw 仅允许补齐可确定的 frontmatter 字段，正文始终只读；启发式项保持 report-only，禁止任何隐式破坏性改写。
+4. lint 自动修复边界：默认 report-only；显式 `--fix` 才对安全子集自动补齐。仅最新 raw 允许补齐可确定的 `type`、`title`，历史 raw 整个文件只读；历史快照保留结构与完整性校验，跳过现行内容检查，范围见 `references/lint-policy.md`，所有 raw 正文始终只读；启发式项保持 report-only，禁止任何隐式破坏性改写。
 5. 日志 append-only：每个产生文件变更的 workflow 事务完成后追加一条记录，`wiki/logs/YYYYMM.md` 按月存储，只追加，不截断。
 
 ## 共用写入收尾

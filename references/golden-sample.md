@@ -42,10 +42,11 @@
 - 输入：对上述结果运行 `lint`
 - 预期：默认仅报告；仅在显式 `--fix` 时执行安全修复，不做级联删除
 
-场景 6：raw 元数据补齐与正文只读
+场景 6：raw 快照检查范围、元数据补齐与只读边界
 
-- 输入：缺少 `type` 或 `title`、带来源地址与采集时间的 raw 页面，正文包含有唯一同名候选的失效链接与多行代码
-- 预期：显式 `lint --fix` 仅补齐可确定的元数据，保留来源字段与未知字段，正文的链接、空白和换行逐字节不变；正文链接问题仍在报告中
+- 输入：同一来源的最新与历史 raw，缺少 `type` 或 `title`、带来源地址与采集时间，正文包含有唯一同名候选的失效链接与多行代码
+- 预期：显式 `lint --fix` 仅为最新 raw 补齐可确定的 `type`、`title`，保留来源字段与未知字段，正文的链接、空白和换行逐字节不变；最新 raw 的正文链接问题仍在报告中，历史 raw 不报告正文链接、`sources` 或关键小节问题，整个历史文件逐字节不变
+- 预期：历史 raw 仍报告 frontmatter 结构错误及正文或原始响应快照损坏；仅用 `--lint-files` 选择历史 raw 不会将其视为最新。兼容已存来源身份与旧路径、URL 身份，最新版本仍检查当前本地源文件
 
 场景 7：写后检查
 
@@ -160,7 +161,7 @@
 - 所有新增或改写的概念页 `frontmatter` 可 YAML 解析且 `type` 非空；根 index 只包含 `okf_version`
 - `lint --fix` 不删除 source/entity/concept 页面，不清理历史日志
 - 出现冲突时，页面包含冲突标注和来源
-- raw 元数据补齐保留来源信息与正文；所有写入 wiki 的业务 workflow 在完成日志前执行只读写后检查
+- 仅最新 raw 可补齐安全元数据并保留来源信息与正文，历史 raw 整个文件只读且继续校验结构与完整性；所有写入 wiki 的业务 workflow 在完成日志前执行只读写后检查
 - 主题检查有可恢复记录；满足门槛时生成或维护知识页，证据不足时有明确暂缓原因，不以每批产出数量作为通过条件
 - 增量复核周期与阅读批次读取 schema；周期检查点不宣称完成全库语义检查
 
@@ -179,7 +180,7 @@
 | 场景 2 | `tests/test_url_ingest.py`、`tests/test_html_markdown.py` | 获取与转换机制；真实素材完整性仍需语义回归 |
 | 场景 3、9、10 | `tests/test_synthesis.py` | 状态与候选机制；建页价值及内容质量由 Agent 核对 |
 | 场景 4 | `tests/test_lint_wiki.py`、`tests/test_provenance_search.py` | 冲突标记及来源；是否忠实保留双方观点由 Agent 核对 |
-| 场景 5、6、7 | `tests/test_lint_wiki.py`、`tests/test_wiki_io.py` | 只读、安全修复、日志和写后退出码 |
+| 场景 5、6、7 | `tests/test_lint_wiki.py`、`tests/test_wiki_io.py` | 只读、安全修复、最新与历史 raw 检查边界、日志和写后退出码 |
 | 场景 8 | `tests/test_schema.py` | 工作目录、结构与工具目标隔离 |
 | 场景 11、12、13、14 | `tests/test_synthesis.py` | 增量批次、恢复、周期、异常与只读边界 |
 | 场景 16、20 | `tests/test_citation_scope.py`、`tests/test_claim_markup.py` | 引用粒度、片段与列表表格范围 |

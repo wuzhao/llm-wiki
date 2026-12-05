@@ -646,7 +646,9 @@ def plan_repairs(kb_dir, schema, markdown_files, target_index, snapshot, index_r
         parsed = snapshot.parse(original)
         original_error = parsed[3]
         is_log = relative.startswith(schema["paths"]["logs"] + "/")
-        page_writable = repair_enabled and not is_log and original_error in ("", "缺少 YAML frontmatter")
+        current_raw = latest.get(source_identity(parsed[1], kb_dir))
+        historical_raw = relative in raw_documents and current_raw is not None and current_raw != relative
+        page_writable = repair_enabled and not is_log and not historical_raw and original_error in ("", "缺少 YAML frontmatter")
         content, frontmatter_issues, metadata, body = check_and_fix_frontmatter(
             filepath,
             content,
@@ -668,7 +670,12 @@ def plan_repairs(kb_dir, schema, markdown_files, target_index, snapshot, index_r
             else:
                 parsed = proposed
         before_links = content
-        content, link_issues, resolved_targets = scan_links(relative, content, target_index, schema, apply_fixes=page_writable)
+        # Historical captures retain structural and byte-integrity checks, but
+        # their original prose is not subject to current content requirements.
+        if historical_raw:
+            link_issues, resolved_targets = [], set()
+        else:
+            content, link_issues, resolved_targets = scan_links(relative, content, target_index, schema, apply_fixes=page_writable)
         if content != before_links:
             parsed = snapshot.parse(content)
             if not parsed[3]:
@@ -687,8 +694,9 @@ def plan_repairs(kb_dir, schema, markdown_files, target_index, snapshot, index_r
                 issue["is_auto"] = False if repair_enabled else issue["is_auto"]
         issues += check_source_file_integrity(relative, metadata, kb_dir, schema, latest, strict_sources)
         issues += check_raw_snapshot(relative, metadata, body, kb_dir, schema)
-        issues += check_sources(relative, metadata, target_index)
-        issues += heuristic_checks(relative, body, metadata, schema)
+        if not historical_raw:
+            issues += check_sources(relative, metadata, target_index)
+            issues += heuristic_checks(relative, body, metadata, schema)
         if relative.startswith(schema["paths"]["summaries"] + "/"):
             state_errors = validate_synthesis(metadata)
             issues.extend(make_issue("🔴", error, "按 synthesis-policy.md 修正提炼记录，不自动判断知识价值", line=1)

@@ -326,6 +326,54 @@ class LintWikiTests(unittest.TestCase):
         self.assertNotIn("Frontmatter 缺少推荐字段 description", result.stdout)
         self.assertNotIn("Frontmatter 缺少推荐字段 tags", result.stdout)
 
+    def test_raw_snapshot_content_checks_only_latest_but_integrity_checks_all(self):
+        import hashlib
+        from wiki_metadata import body_sha256
+
+        variants = [
+            ({"source_id": "durable", "source_version": 1, "resource": "https://old.example/a",
+              "timestamp": "2026-11-01T00:00:00Z"},
+             {"source_id": "durable", "source_version": 2, "resource": "https://new.example/a",
+              "timestamp": "2026-01-01T00:00:00Z"}),
+            ({"source_file_path": "original.txt", "timestamp": "2025-01-01T00:00:00Z"},
+             {"source_file_path": "original.txt", "timestamp": "2026-01-01T00:00:00Z"}),
+            ({"source_url": "https://example.com/a#old", "timestamp": "2025-01-01T00:00:00Z"},
+             {"resource": "https://example.com/a#new", "timestamp": "2026-01-01T00:00:00Z"}),
+        ]
+        response = self.kb / "raw/assets/response.txt"
+        response.write_bytes(b"original response")
+        body = "# Capture\n\n[[missing-snapshot-target]]\n"
+        for old_meta, new_meta in variants:
+            with self.subTest(old_meta=old_meta):
+                old = self.kb / "raw/old.md"
+                new = self.kb / "raw/current.md"
+                for path, metadata in ((old, old_meta), (new, new_meta)):
+                    path.write_text(markdown({"type": "source-material", "title": "Capture",
+                                              "body_sha256": body_sha256("\n" + body),
+                                              "source_snapshot": "raw/assets/response.txt",
+                                              "source_snapshot_sha256": hashlib.sha256(response.read_bytes()).hexdigest(),
+                                              **metadata}, body))
+                before = snapshot(self.kb)
+                result = self.run_lint("--fail-on", "error")
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertNotIn("[[raw/old.md]]", result.stdout)
+                self.assertIn("[[raw/current.md]]", result.stdout)
+                self.assertEqual(snapshot(self.kb), before)
+                # Selecting an archive alone must not promote it to latest.
+                result = self.run_lint("--lint-files", "raw/old.md", "--fail-on", "error")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                old.write_text(old.read_text().replace("# Capture", "# Changed"))
+                response.write_bytes(b"corrupt response")
+                result = self.run_lint("--lint-files", "raw/old.md", "--fail-on", "error")
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("raw 正文与保存时的指纹不一致", result.stdout)
+                self.assertIn("原始响应快照指纹不一致", result.stdout)
+                old.write_text(old.read_text().replace("title: Capture\n", ""))
+                archive_bytes = old.read_bytes()
+                self.run_lint("--fix")
+                self.assertEqual(old.read_bytes(), archive_bytes)
+                response.write_bytes(b"original response")
+
     def test_raw_metadata_repair_preserves_body_bytes_and_source_fields(self):
         target = self.kb / "raw" / "target.md"
         target.write_text(markdown({"type": "source-material", "title": "target"}, "# target\n"))
