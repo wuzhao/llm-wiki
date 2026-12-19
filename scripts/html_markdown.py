@@ -42,8 +42,27 @@ class ArticleTextParser(HTMLParser):
         self.stack = [self.root]
         self.title = []
         self.base_url = base_url
+        self.base_seen = False
 
     def handle_starttag(self, tag, attrs):
+        if tag == "base" and not self.base_seen and "href" in dict(attrs):
+            self.base_seen = True
+            try:
+                candidate = urllib.parse.urljoin(self.base_url, dict(attrs)["href"] or "")
+                # A base must not turn relative references into active/local URLs.
+                if urllib.parse.urlsplit(candidate).scheme in {"http", "https"}:
+                    self.base_url = candidate
+            except ValueError:
+                pass  # Malformed base URLs do not invalidate the article.
+        # Close cells/rows within the nearest table, including inline descendants.
+        if tag in {"tr", "td", "th"}:
+            for index in range(len(self.stack) - 1, 0, -1):
+                current = self.stack[index].tag
+                if current == "table":
+                    break
+                if current in ({"tr"} if tag == "tr" else {"td", "th"}):
+                    del self.stack[index:]
+                    break
         # HTML permits omitted closing tags for these common structures.
         if tag in {"li", "tr", "td", "th", "p"} and self.stack[-1].tag == tag:
             self.stack.pop()
@@ -152,6 +171,8 @@ class ArticleTextParser(HTMLParser):
             return "**" + inner + "**"
         if tag in {"em", "i"}:
             return "*" + inner + "*"
+        if tag == "hr":
+            return "\n\n---\n\n"
         if tag == "br":
             return "\n"
         if tag == "blockquote":

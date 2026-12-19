@@ -460,3 +460,60 @@ class ProvenanceSearchTests(unittest.TestCase):
         rejected = self.command('impact_wiki.py', '--source', 'raw/assets/original.md')
         self.assertEqual(rejected.returncode, 2)
         self.assertEqual(snapshot(self.kb), before)
+
+    def test_cyclic_metadata_isolated_normal_aliases_preserved(self):
+        bad = self.kb / 'wiki/concepts/cycle.md'
+        bad.write_text('---\ntype: concept\nx: &loop [*loop]\n---\nneedle')
+        good = self.kb / 'wiki/concepts/good.md'
+        good.write_text('---\ntype: concept\ntitle: needle\naliases: &names [alias]\nx: *names\n---\nneedle')
+        before = snapshot(self.kb)
+        result = self.command('search_wiki.py', 'alias')
+        payload = json.loads(result.stdout)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('Circular reference', payload['read_errors']['wiki/concepts/cycle.md'])
+        self.assertEqual(payload['results'][0]['path'], 'wiki/concepts/good.md')
+        self.assertEqual(snapshot(self.kb), before)
+
+    def test_skipped_paths_do_not_disclose_symlink_targets(self):
+        from search_wiki import SearchSession
+        from wiki_config import load_schema
+        with tempfile.TemporaryDirectory() as outside:
+            secret = Path(outside) / 'secret.md'
+            secret.write_text('secret-outside-needle')
+            folder = self.kb / 'wiki/concepts'
+            (folder / 'external.md').symlink_to(secret)
+            (folder / 'external-dir').symlink_to(outside, target_is_directory=True)
+            (folder / 'broken.md').symlink_to(Path(outside) / 'missing')
+            (folder / '.hidden').mkdir()
+            (folder / '.hidden/private.md').write_text('needle')
+            (folder / 'image.png').write_bytes(b'needle')
+            good = self.write('wiki/concepts/good.md', 'needle')
+            (folder / 'internal.md').symlink_to(good)
+            before = snapshot(self.kb)
+            for query in ('needle', 'absent'):
+                response = self.command('search_wiki.py', query)
+                payload = json.loads(response.stdout)
+                self.assertEqual(response.returncode, 0)
+                self.assertEqual(payload['read_errors'], {})
+                for name in ('external.md', 'external-dir', 'broken.md', 'internal.md'):
+                    self.assertEqual(payload['skipped_paths']['wiki/concepts/' + name], 'symbolic link')
+                self.assertNotIn(outside, response.stdout)
+                self.assertNotIn('secret-outside', response.stdout)
+                self.assertIn('wiki/concepts/.hidden', payload['skipped_paths'])
+                self.assertIn('wiki/concepts/image.png', payload['skipped_paths'])
+            session = SearchSession(self.kb, load_schema(), {'needle'})
+            self.assertEqual(session.page(0, 1)['skipped_paths'], payload['skipped_paths'])
+            interactive = subprocess.run([sys.executable, str(ROOT / 'scripts/search_wiki.py'),
+                str(self.kb), 'absent', '--interactive'], input='{"refresh": true}\n', capture_output=True, text=True)
+            responses = [json.loads(line) for line in interactive.stdout.splitlines()]
+            self.assertEqual(len(responses), 2)
+            self.assertEqual(responses[0]['skipped_paths'], responses[1]['skipped_paths'])
+            self.assertEqual(snapshot(self.kb), before)
+
+    def test_search_does_not_swallow_global_errors(self):
+        from unittest.mock import patch
+        from search_wiki import SearchSession
+        from wiki_config import load_schema
+        with patch('search_wiki.search_documents', side_effect=RuntimeError('global failure')):
+            with self.assertRaisesRegex(RuntimeError, 'global failure'):
+                SearchSession(self.kb, load_schema(), {'needle'})

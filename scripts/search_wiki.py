@@ -121,7 +121,20 @@ class SearchSession:
         self.refresh()
 
     def refresh(self):
-        documents, self.errors = load_documents(self.base, [self.schema["paths"]["wiki"]])
+        self.skipped_paths = {}
+        documents, self.errors = load_documents(self.base, [self.schema["paths"]["wiki"]],
+                                               skipped_paths=self.skipped_paths)
+        for path, document in list(documents.items()):
+            if not is_knowledge_page(path, self.schema):
+                self.skipped_paths[path] = "not a knowledge candidate"
+                del documents[path]
+                continue
+            # Isolate only document serialization failures, not query/global errors.
+            try:
+                json.dumps(document["metadata"], ensure_ascii=False, default=str)
+            except (ValueError, TypeError, RecursionError) as exc:
+                self.errors[path] = f"元数据无法序列化: {exc}"
+                del documents[path]
         self.results, self.expanded = search_documents(documents, self.terms, self.schema, *self.filters)
 
     def page(self, offset, limit):
@@ -131,7 +144,7 @@ class SearchSession:
         next_offset = offset + limit if offset + limit < len(self.results) else None
         return {"query_terms": sorted(self.terms), "expanded_terms": sorted(self.expanded), "total": len(self.results),
                 "offset": offset, "next_offset": next_offset,
-                "results": self.results[offset:offset + limit], "read_errors": self.errors}
+                "results": self.results[offset:offset + limit], "read_errors": self.errors, "skipped_paths": self.skipped_paths}
 
 
 def main():

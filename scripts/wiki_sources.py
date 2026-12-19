@@ -42,7 +42,7 @@ def source_locator(metadata, kb_dir):
     return source_identity(fields, kb_dir)
 
 
-def walk_visible_files(root, errors=None, kb_dir=None, excluded_roots=()):
+def walk_visible_files(root, errors=None, kb_dir=None, excluded_roots=(), skipped_paths=None):
     """Collect visible files; never silently treat a failed walk as complete."""
     root = Path(root)
     base = Path(kb_dir) if kb_dir is not None else None
@@ -67,28 +67,45 @@ def walk_visible_files(root, errors=None, kb_dir=None, excluded_roots=()):
             relative = path.as_posix()
         errors[relative] = f"目录遍历失败: {error}"
 
+    def keep(path):
+        reason = ("symbolic link" if path.is_symlink() else
+                  "hidden path" if path.name.startswith(".") else
+                  "excluded root" if is_excluded(path) else None)
+        if reason and skipped_paths is not None:
+            skipped_paths[path.relative_to(base or root).as_posix()] = reason
+        # Preserve inventories' existing behavior unless skip reporting is requested.
+        return not reason if skipped_paths is not None else not (path.name.startswith(".") or is_excluded(path))
+
+    if skipped_paths is not None and not keep(root):
+        return []
     files = []
     for current, directories, filenames in os.walk(root, onerror=onerror):
         directories[:] = [name for name in directories
-                          if not name.startswith(".") and not is_excluded(Path(current) / name)]
+                          if keep(Path(current) / name)]
         files.extend(Path(current) / name for name in filenames
-                     if not name.startswith(".") and not is_excluded(Path(current) / name))
+                     if keep(Path(current) / name))
     return files
 
 
-def load_documents(kb_dir, roots, text_cache=None, scan_errors=None, excluded_roots=(), parse_cache=None):
+def load_documents(kb_dir, roots, text_cache=None, scan_errors=None, excluded_roots=(), parse_cache=None, skipped_paths=None):
     base = Path(kb_dir).resolve()
     documents = {}
     errors = {}
     scan_errors = {} if scan_errors is None else scan_errors
     excluded = [base / path for path in excluded_roots]
     for relative_root in roots:
-        root = (base / relative_root).resolve()
+        root = base / relative_root
+        if skipped_paths is not None and root.is_symlink():
+            skipped_paths[str(relative_root)] = "symbolic link"
+            continue
+        root = root.resolve()
         if not root.is_relative_to(base):
             errors[relative_root] = "素材目录越出知识库"
             continue
-        for path in walk_visible_files(root, scan_errors, base, excluded_roots=excluded):
+        for path in walk_visible_files(root, scan_errors, base, excluded_roots=excluded, skipped_paths=skipped_paths):
             if path.suffix.casefold() != ".md":
+                if skipped_paths is not None:
+                    skipped_paths[path.relative_to(base).as_posix()] = "non-Markdown file"
                 continue
             path = path.resolve()
             if not path.is_relative_to(root):

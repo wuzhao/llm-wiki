@@ -53,3 +53,26 @@ class HTMLMarkdownTests(unittest.TestCase):
         self.assertIn('![结构图](<https://example.com/image.png>)', result)
         self.assertIn('3. 读取\n4. 验证', result)
         self.assertIn('来源说明', result)
+
+    def test_omitted_table_tags_and_inline_descendants(self):
+        for markup in ('<table><tr><th>A<th>B<tr><td>1<td>2</table>',
+                       '<table><tr><th><b>A<th>B<tr><td><em>1<td>2</table>'):
+            result = extract(markup)
+            self.assertIn('| B |', result)
+            self.assertNotIn('B12', result)
+            self.assertEqual(result.count('\n'), 2)
+        self.assertEqual(extract('<table><tr><th>A<th>B<tr><td>1<td>2</table>'),
+                         '| A | B |\n| ---: | ---: |\n| 1 | 2 |')
+
+    def test_hr_separates_paragraph_text(self):
+        self.assertEqual(extract('<p>first<hr>second</p>'), 'first\n\n---\n\nsecond')
+
+    def test_base_resolution_and_safe_fallback(self):
+        for base, expected in [('https://example.org/sub/', 'https://example.org/sub/a'),
+                               ('../sub/', 'https://example.com/sub/a'),
+                               ('javascript:alert(1)', 'https://example.com/docs/a'),
+                               ('file:///secret/', 'https://example.com/docs/a'),
+                               ('http://[', 'https://example.com/docs/a')]:
+            with self.subTest(base=base):
+                self.assertIn('](<' + expected + '>)', extract(
+                    '<head><base href="' + base + '"><base href="https://ignored.org/"></head><a href="a">a</a>'))

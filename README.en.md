@@ -250,4 +250,4 @@ Reproducible issues and focused pull requests are welcome. For changes, have the
 
 ## License
 
-A license has not been selected; this repository currently has no `LICENSE` file.
+This project is licensed under the [MIT License](LICENSE). This license applies to this project and does not automatically apply to user knowledge bases or third-party material.

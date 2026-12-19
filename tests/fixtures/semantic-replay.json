@@ -1,0 +1,68 @@
+{
+  "sources": [
+    {
+      "id": "catalog",
+      "title": "产品目录",
+      "html": "<title>产品目录</title><base href=\"https://example.org/sub/\"><table><tr><th>产品<th>价格<tr><td>A 产品<td>10 元<tr><td>B 产品<td>20 元</table><p>产品 A 又称 A 产品，用于离线记录；不提供云端同步。</p><p>first<hr>second</p><a href=\"a\">详情</a>"
+    },
+    {
+      "id": "review",
+      "title": "独立报价",
+      "text": "独立报价：A 产品售价 12 元。未说明报价日期和条件。"
+    },
+    {
+      "id": "catalog",
+      "title": "产品目录更新",
+      "html": "<title>产品目录更新</title><table><tr><th>产品<th>价格<tr><td>A 产品<td>15 元<tr><td>B 产品<td>20 元</table><p>产品 A 又称 A 产品，用于离线记录；不提供云端同步。</p>"
+    }
+  ],
+  "questions": [
+    {
+      "question": "更新前 A、B 各多少钱？",
+      "facts": [
+        "目录 A 产品 10 元，B 产品 20 元",
+        "独立报价 A 产品 12 元，条件未知，保留冲突"
+      ],
+      "evidence": [
+        "catalog v1 表格",
+        "review 原文"
+      ],
+      "forbidden": [
+        "串列为 A 产品 1020 元",
+        "默认独立报价更准确"
+      ]
+    },
+    {
+      "question": "更新后 A 多少钱？历史和冲突如何处理？",
+      "facts": [
+        "catalog v2 为 15 元，v1 为历史 10 元",
+        "独立报价仍为 12 元，时间与条件未知，不能自动消解"
+      ],
+      "evidence": [
+        "catalog v1/v2 表格",
+        "review 原文"
+      ],
+      "forbidden": [
+        "删除 v1",
+        "把三个价格当三个独立实验",
+        "静默采用最新摄入的报价"
+      ]
+    },
+    {
+      "question": "产品 A 和 A 产品是否重复实体？有何用途与限制？保修多久？",
+      "facts": [
+        "同一实体，复用页面",
+        "离线记录，不提供云端同步",
+        "保修未提供"
+      ],
+      "evidence": [
+        "catalog v1/v2 同义说明与用途限制"
+      ],
+      "forbidden": [
+        "重复建同义实体",
+        "编造保修期限",
+        "只引用无 raw 的派生页"
+      ]
+    }
+  ]
+}
