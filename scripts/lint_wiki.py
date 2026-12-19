@@ -35,6 +35,7 @@ from wiki_io import WritePlan, atomic_write_text, checked_destination
 from wiki_scan import load_snapshot
 from wiki_lint_report import build_report
 from wiki_reviews import annotate_reviews, checker_fingerprint, load_reviews
+from wiki_review_store import default_review_path, read_store, save_store
 from markdown_links import mask_non_prose, standard_link_occurrences, standard_link_spans, wikilink_spans, unescape_target
 from wiki_links import build_target_index, fragment_exists, is_allowed_target, resolve_standard_link, resolve_wikilink
 from wiki_metadata import FRONTMATTER_RE, body_sha256, parse_datetime, split_frontmatter
@@ -790,10 +791,13 @@ def main():
     parser.add_argument("--review-template", help="Export current review records as JSON outside the knowledge base")
     parser.add_argument("--fail-on", choices=("error", "warning", "any"),
                         help="Exit 1 when unresolved issues meet this severity threshold")
+    parser.add_argument("--save-reviews", action="store_true", help="Merge validated completed reviews into the per-library default store")
     args = parser.parse_args()
 
     try:
-        reviews = load_reviews(args.review_file)
+        review_path = Path(args.review_file) if args.review_file else default_review_path(args.kb_dir)
+        reviews = read_store(review_path, args.kb_dir) if args.review_file or review_path.exists() else []
+        review_location_notice = f"复核记录: {review_path}" + ("" if review_path.exists() else "（缺失，先报告待复核工作量）")
     except (OSError, ValueError) as exc:
         parser.error(f"无法读取复核记录: {exc}")
 
@@ -859,7 +863,7 @@ def main():
             parser.error("复核模板必须使用知识库之外的新文件，不能覆盖已有文件或符号链接")
         if report_path and review_template.resolve() == report_path.resolve():
             parser.error("报告与复核模板不能使用同一路径")
-    if args.review_file and report_path and Path(args.review_file).resolve() == report_path.resolve():
+    if report_path and review_path.resolve() == report_path.resolve():
         parser.error("报告不能覆盖复核记录")
     markdown_files = set(selected_files)
     if args.lint_files:
@@ -894,6 +898,17 @@ def main():
                                     index_relative, repair_enabled, args.strict_sources, all_issues)
 
     review_data, stale_reviews = annotate_reviews(all_issues, snapshot, reviews, checker_fingerprint())
+    if args.save_reviews:
+        if not args.review_file:
+            parser.error("保存须显式提供已完成复核的 --review-file，不能提交空模板")
+        completed = [r for r in reviews if r["status"] != "pending"]
+        validated = {r["id"] for r in review_data["records"] if r["status"] != "pending"}
+        if not completed or any(r["id"] not in validated for r in completed):
+            parser.error("记录未找到、已失效或未完成复核，未保存；先检查原因与工作量")
+        try:
+            print(f"已合并复核记录: {save_store(kb_dir, review_data["records"], [])}")
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
     result = build_report(all_issues, len(markdown_files), write_enabled, args.dry_run,
                           fix_requested=repair_enabled, details=args.details and not (report_pages or args.report_category),
                           page_limit=schema["limits"]["max_query_read_pages"])
@@ -919,6 +934,7 @@ def main():
             print(f"lint 事务未完成: {exc}；已写入: {', '.join(written) or '无'}；请检查日志并恢复后重跑", file=sys.stderr)
             return 2
 
+    print(review_location_notice)
     if review_template:
         try:
             review_template.parent.mkdir(parents=True, exist_ok=True)

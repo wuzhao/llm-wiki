@@ -2,7 +2,7 @@
 name: llm-wiki
 description: 管理由 raw/（含 raw/assets/ 附件）与 wiki/ 组成的本地 Markdown 知识库，用于初始化、素材摄入与更新、基于库内证据的查询、知识探索和健康维护。
 metadata:
-  version: 0.3.2
+  version: 0.3.3
   compatibility: macOS / Linux
 ---
 
@@ -22,6 +22,7 @@ metadata:
 | query，基于库内内容回答 | `references/query-policy.md` |
 | explore，研究方向与知识缺口 | `references/explore-policy.md` |
 | lint，健康检查 | `references/lint-policy.md`；处理证据候选时补读 `references/review-workflow.md` |
+| upgrade，升级并执行增量检查 | `references/review-workflow.md` 的「升级增量检查」 |
 | cleanup，删除内容 | 本文件的「清理内容」 |
 
 - 摄入、投喂、重新摄入、重新投喂及更新素材的请求均执行 ingest，由来源身份、内容变化与编译进度决定分支，不因再次输入就强制新增版本或重建页面。

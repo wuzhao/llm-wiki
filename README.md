@@ -1,5 +1,7 @@
 # LLM Wiki
 
+![Version](https://img.shields.io/badge/version-0.3.3-blue.svg) ![License](https://img.shields.io/badge/license-MIT-green.svg)
+
 **简体中文** | [English](README.en.md)
 
 让 AI Agent 把零散素材整理成有来源、能更新、可查询的本地 Markdown 知识库。
@@ -128,7 +130,7 @@ https://github.com/wuzhao/llm-wiki
 
 lint 默认返回简短摘要与重点页面。使用 `--details` 查看全部诊断，或用 `--report-page`、`--report-category` 筛选显示；`--report-file` 始终导出完整扫描报告。显示筛选不影响检查范围、修复范围或退出码。
 
-已核对的候选可以通过复核记录供下次显式加载，摘要分别显示原始告警与待复核主张数。具体步骤见 [复核记录工作流](references/review-workflow.md)。
+已核对的候选可以通过复核记录供下次自动复用，摘要分别显示原始告警与待复核主张数。具体步骤见 [复核记录工作流](references/review-workflow.md)。
 
 ### 想自己操作
 
@@ -249,3 +251,5 @@ lint 按全库来源版本识别最新 raw，仅对最新快照检查正文链�
 ## 许可证
 
 本项目采用 [MIT License](LICENSE)。此许可适用于本项目，不自动适用于用户知识库或第三方素材。
+
+升级时对 Agent 说「升级并执行增量检查」。默认本地只读检查，先报告复用、待复核与异常原因，再仅复核实际受影响主张；默认路径、旧文件导入与保存命令见 [复核记录工作流](references/review-workflow.md#升级增量检查)。

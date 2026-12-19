@@ -35,6 +35,7 @@
 - 检查 `templates/` 下除 index 外的概念页 frontmatter 是否满足 OKF 最小要求（`type` 必填）。
 - 文档间无断链和旧路径残留。
 - 按 `references/golden-sample.md` 完成最小回归场景。
+- 证据规则或来源扫描变化时，按 `references/review-workflow.md` 的开发与发布检查验证真实旧版记录，仅登记已证明兼容的指纹，补充升级说明与正反例回归。
 - 执行 `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v`。
 
 推荐执行的快速检查命令：

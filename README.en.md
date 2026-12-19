@@ -1,5 +1,7 @@
 # LLM Wiki
 
+![Version](https://img.shields.io/badge/version-0.3.3-blue.svg) ![License](https://img.shields.io/badge/license-MIT-green.svg)
+
 [简体中文](README.md) | **English**
 
 Let your agent build and maintain a Markdown wiki with traceable sources.
@@ -222,7 +224,7 @@ Attachments can be stored byte-for-byte and linked to separately extracted text.
 
 Saved source identities survive relocation. New captures of files inside the knowledge base store relative paths. After confirming that a moved file or URL is the same source, use `--source-id` to continue its version history without rewriting old snapshots. See the [ingestion policy](references/ingest-policy.md).
 
-Lint prints a compact summary by default. Use `--details` for complete diagnostics or `--report-page` and `--report-category` to filter displayed details. These filters do not change scanning, repairs, or exit status; `--report-file` always exports the complete scan report. The [review workflow](references/review-workflow.md) explains how to export candidates, record evidence, and explicitly reuse valid reviews. Original findings and pending evidence claims are counted separately; reviews do not lower severity or bypass strict exit codes.
+Lint prints a compact summary by default. Use `--details` for complete diagnostics or `--report-page` and `--report-category` to filter displayed details. These filters do not change scanning, repairs, or exit status; `--report-file` always exports the complete scan report. The [review workflow](references/review-workflow.md) explains how to export candidates, record evidence, and automatically reuse valid reviews. Original findings and pending evidence claims are counted separately; valid terminal reviews lower evidence warnings to advisory; strict exit codes use the resulting severity.
 
 - Extraction preserves code, links, and simple HTML tables; complex tables retain HTML. The fetcher does not execute JavaScript, download page images, or extract PDF and other binary attachment contents. Supply usable text when needed.
 - Existing raw bodies are read-only. `lint --fix` only fills determinable `type` and `title` fields in the latest raw capture; historical raw files remain entirely read-only. Other metadata corrections require source evidence and a log record.
@@ -251,3 +253,5 @@ Reproducible issues and focused pull requests are welcome. For changes, have the
 ## License
 
 This project is licensed under the [MIT License](LICENSE). This license applies to this project and does not automatically apply to user knowledge bases or third-party material.
+
+Ask the agent to “upgrade and run incremental checks”. It runs local read-only lint first, reports reused and pending claims and unexpected invalidation, then reviews affected claims only. Records are discovered at `<KB parent>/.llm-wiki-reviews/<SHA-256 of resolved absolute KB path>/reviews.json`; `--review-file` takes priority and supports legacy files. After real review, run `lint_wiki.py <KB> --review-file <completed.json> --save-reviews` to validate and merge completed records without replacing unaffected decisions. Missing or corrupt records require a workload report before semantic review. Never rewrite historical raw or generated.by for a version bump. See the [upgrade workflow](references/review-workflow.md#升级增量检查) for import, HTML screening and release checks.
