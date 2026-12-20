@@ -28,7 +28,7 @@ class SchemaTests(unittest.TestCase):
     def test_initialization_keeps_assets_inside_raw_and_outside_page_types(self):
         with tempfile.TemporaryDirectory() as temporary:
             kb = initialize_kb(temporary)
-            self.assertEqual({path.name for path in kb.iterdir()}, {"AGENTS.md", "raw", "wiki"})
+            self.assertEqual({path.name for path in kb.iterdir()}, {"AGENTS.md", "raw", "wiki", ".llm-wiki"})
             self.assertTrue((kb / "raw/assets").is_dir())
             self.assertIsNone(infer_document_type("raw/assets/original.md", SCHEMA))
             self.assertEqual(infer_document_type("raw/note.md", SCHEMA), "source-material")

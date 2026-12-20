@@ -82,6 +82,8 @@ def raw_lock(directory):
 
 
 def store_material(kb_dir, raw_destination, base_name, content, metadata, capture, schema):
+    from wiki_upgrade import guard
+    guard(kb_dir, write=True)
     """Serialize inventory checks and writes so identical retries do not duplicate raw."""
     with raw_lock(raw_destination):
         documents, latest, errors = raw_inventory(kb_dir, schema)

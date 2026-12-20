@@ -61,6 +61,8 @@ def rebind(kb, records, candidates):
 
 
 def migrate(kb, path):
+    from wiki_upgrade import guard
+    guard(kb, write=True)
     kb = kb.resolve()
     if path.is_symlink() or path.resolve().is_relative_to(kb):
         raise ValueError('复核文件须为知识库外的普通文件')

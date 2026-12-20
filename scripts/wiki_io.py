@@ -13,7 +13,9 @@ class WritePlan:
     replacements: dict
     originals: dict
 
-    def apply(self, kb_dir, written):
+    def apply(self, kb_dir, written, upgrade_repair=False):
+        from wiki_upgrade import guard
+        guard(kb_dir, write=True, paths=self.replacements, repair=upgrade_repair)
         # Validate the complete plan before changing any page. Recheck each page
         # at commit time as well, so stale scans do not overwrite intervening edits.
         for relative in self.replacements:

@@ -1,6 +1,6 @@
 # LLM Wiki
 
-![Version](https://img.shields.io/badge/version-0.3.3-blue.svg) ![License](https://img.shields.io/badge/license-MIT-green.svg)
+![Version](https://img.shields.io/badge/version-0.3.4-blue.svg) ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
 **简体中文** | [English](README.en.md)
 
@@ -253,3 +253,5 @@ lint 按全库来源版本识别最新 raw，仅对最新快照检查正文链�
 本项目采用 [MIT License](LICENSE)。此许可适用于本项目，不自动适用于用户知识库或第三方素材。
 
 升级时对 Agent 说「升级并执行增量检查」。默认本地只读检查，先报告复用、待复核与异常原因，再仅复核实际受影响主张；默认路径、旧文件导入与保存命令见 [复核记录工作流](references/review-workflow.md#升级增量检查)。
+
+[升级与恢复](references/upgrade-policy.md)

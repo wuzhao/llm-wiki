@@ -2,6 +2,8 @@
 """Read-only release checks for the skill repository, not a user knowledge base."""
 import argparse
 import ast
+import json
+import hashlib
 import re
 import urllib.parse
 from pathlib import Path
@@ -77,6 +79,14 @@ def check_project(root):
     version = version.get("version") if isinstance(version, dict) else None
     if not isinstance(version, str) or not re.fullmatch(r"\d+\.\d+\.\d+", version):
         errors.append("SKILL.md metadata.version 必须为 x.y.z")
+    try:
+        from wiki_upgrade import load_manifest
+        migrations = load_manifest(root)
+        from release_checks import check_installation, check_release
+        check_installation(root)
+        errors.extend(check_release(root))
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        errors.append('迁移清单无效: ' + str(exc))
     heading = re.search(r"^## (\d+) 条护栏[^\n]*\n(.*?)(?=^## |\Z)", body, re.M | re.S)
     if not heading or [int(n) for n in re.findall(r"^(\d+)\. ", heading[2], re.M)] != list(range(1, int(heading[1]) + 1)):
         errors.append("SKILL.md 护栏标题与条目数量或编号不一致")
@@ -150,7 +160,12 @@ def check_project(root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", nargs="?", default=str(Path(__file__).resolve().parents[1]))
+    parser.add_argument("--generate-installation", action="store_true", help="Explicitly refresh installation integrity only")
     args = parser.parse_args()
+    if args.generate_installation:
+        from release_checks import installation_data
+        root = Path(args.root).resolve()
+        (root / "references/installation.json").write_text(json.dumps(installation_data(root), indent=2) + "\n")
     try:
         errors = check_project(args.root)
     except (OSError, ValueError, SyntaxError) as exc:

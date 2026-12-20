@@ -792,7 +792,15 @@ def main():
     parser.add_argument("--fail-on", choices=("error", "warning", "any"),
                         help="Exit 1 when unresolved issues meet this severity threshold")
     parser.add_argument("--save-reviews", action="store_true", help="Merge validated completed reviews into the per-library default store")
+    parser.add_argument("--upgrade-repair", action="store_true", help="Explicit authorization to repair selected upgrade-affected files; requires --fix --lint-files")
     args = parser.parse_args()
+    if args.upgrade_repair and (not args.fix or not args.lint_files):
+        parser.error("--upgrade-repair requires --fix --lint-files")
+    from wiki_upgrade import guard
+    try:
+        guard(args.kb_dir, write=(args.fix and not args.dry_run) or args.save_reviews)
+    except SchemaError as exc:
+        parser.error(str(exc))
 
     try:
         review_path = Path(args.review_file) if args.review_file else default_review_path(args.kb_dir)
@@ -823,6 +831,9 @@ def main():
                         for path in args.report_page or []}
     except SchemaError as exc:
         parser.error(str(exc))
+    system_root = kb_dir / ".llm-wiki"
+    if any(p.is_relative_to(system_root) for p in [*lint_roots, *selected_files]):
+        parser.error("系统目录不属于内容 lint 范围")
     index_relative = index_path.relative_to(kb_dir).as_posix()
     if not index_path.is_file() or not index_relative.startswith(schema["paths"]["wiki"] + "/"):
         parser.error("index 必须是 wiki 内已存在的文件")
@@ -854,7 +865,8 @@ def main():
     if report_path:
         report_target = report_path.resolve()
         if (report_path.is_symlink() or is_allowed_target(report_target, target_index)
-                or report_target == kb_dir / "AGENTS.md"):
+                or report_target == kb_dir / "AGENTS.md"
+                or report_target.is_relative_to(kb_dir / ".llm-wiki")):
             parser.error("报告路径必须位于 raw、wiki 之外，且不能覆盖 AGENTS.md 或符号链接")
     review_template = Path(args.review_template).absolute() if args.review_template else None
     if review_template:
@@ -898,6 +910,11 @@ def main():
                                     index_relative, repair_enabled, args.strict_sources, all_issues)
 
     review_data, stale_reviews = annotate_reviews(all_issues, snapshot, reviews, checker_fingerprint())
+    if write_enabled:
+        try:
+            guard(kb_dir, write=True, paths=plan.replacements, repair=args.upgrade_repair)
+        except SchemaError as exc:
+            parser.error(str(exc))
     if args.save_reviews:
         if not args.review_file:
             parser.error("保存须显式提供已完成复核的 --review-file，不能提交空模板")
@@ -928,7 +945,7 @@ def main():
     if write_enabled:
         written = []
         try:
-            plan.apply(kb_dir, written)
+            plan.apply(kb_dir, written, upgrade_repair=args.upgrade_repair)
             create_or_append_log(kb_dir, schema, len(markdown_files), len(all_issues), result.fixed_count, result.severity_counts)
         except (OSError, SchemaError, TemplateError) as exc:
             print(f"lint 事务未完成: {exc}；已写入: {', '.join(written) or '无'}；请检查日志并恢复后重跑", file=sys.stderr)

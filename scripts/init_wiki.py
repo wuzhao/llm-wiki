@@ -44,12 +44,16 @@ def initialize_kb(directory):
             destination = stage / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_text(content.rstrip() + "\n", encoding="utf-8")
-        missing = validate_structure(stage, schema)
+        missing = validate_structure(stage, schema, upgrade_notice=False)
         if missing:
             raise SchemaError("初始化结构不完整: " + ", ".join(missing))
         # Rename refuses to replace a nonempty directory created during staging.
         if target.is_symlink() or (target.exists() and (not target.is_dir() or any(target.iterdir()))):
             raise SchemaError("初始化期间目标已发生变化，保留目标内容")
+        from wiki_upgrade import save_receipt
+        from upgrade_check import deep_check
+        results, pending = deep_check(stage)
+        save_receipt(stage, results, pending)
         os.replace(stage, target)
     finally:
         if stage.exists():

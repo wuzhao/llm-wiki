@@ -17,3 +17,5 @@
 - `scalability-policy.md`：出现容量问题时的治理选择；`golden-sample.md`：当前发布前回归；[维护历史](../docs/maintenance-history.md)：按需回查以往验证记录。
 
 模板只物化产物结构；知识库 AGENTS 保留独立使用时必要的简短底线，详细流程引用对应策略，不复制另一份规范。
+
+升级与恢复见 [upgrade-policy.md](upgrade-policy.md)，开发发布检查见 [release-checks.md](../docs/release-checks.md)，版本变化见 [CHANGELOG.md](../CHANGELOG.md)。

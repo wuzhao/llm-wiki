@@ -210,3 +210,7 @@ PYTHONPATH=scripts .venv/bin/python -c 'import sys; from pathlib import Path; fr
 ### 开发与发布检查
 
 修改证据模块后，比较真实旧版与最终 AST 指纹及来源扫描行为。仅将证据语义相同的旧指纹登记在 `review-compatibility.json` 的当前指纹数组中，显式保留已经证明兼容的传递映射。不能反向登记、忽略规则或删除依赖保护。发布前以旧版实际生成的记录验证正例，以及主张、正文、来源、传递依赖和不兼容规则变化的反例，再运行完整单测、check_project 和 Golden Sample；记录未覆盖语义场景。
+
+### 0.3.4 库内升级回执
+
+升级前先运行 `scripts/upgrade_check.py`，默认不扫描全库、不写状态。需要核验历史 HTML 与复核复用时加 `--deep`。库外 reviews.json 仍由现有校验机制实时验证；库内回执不保存「本机可用」结论，不替代证据复核。搬库或记录缺失保持未加载，读取失败、规则不兼容与内容变化分别诊断，先定位记录并显式只读验证，不自动导入。完整命令及恢复边界见 [0.3.4 升级说明](../references/upgrade-policy.md)。

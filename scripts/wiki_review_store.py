@@ -22,6 +22,8 @@ def read_store(path, kb):
 
 
 def save_store(kb, records, previous):
+    from wiki_upgrade import guard
+    guard(kb, write=True, paths=[r["page"] for r in records], operation="review-write")
     path = default_review_path(kb)
     # Reject symlinked ancestors before creating directories or replacing files.
     if any(p.is_symlink() for p in (path, *path.parents)):

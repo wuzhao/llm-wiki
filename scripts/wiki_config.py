@@ -225,8 +225,11 @@ def resolve_within(base_dir, relative_path):
     return candidate
 
 
-def validate_structure(kb_dir, schema):
+def validate_structure(kb_dir, schema, upgrade_notice=True):
     """Validate path kinds as well as containment, without creating anything."""
+    from wiki_upgrade import guard
+    if upgrade_notice:
+        guard(kb_dir)
     invalid = []
     file_paths = {"AGENTS.md", schema["paths"]["index"], schema["paths"]["overview"]}
     for relative in schema["required_paths"]:

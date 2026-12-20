@@ -1,0 +1,67 @@
+{
+  "format": 2,
+  "action_allowlist": [
+    "compare-html",
+    "verify-existing-reviews",
+    "initialize-state"
+  ],
+  "versions": {
+    "0.3.2": {
+      "steps": [
+        {
+          "id": "historical-html",
+          "applies_when": {
+            "condition": "baseline-or-input-change",
+            "before": "0.3.2"
+          },
+          "scope": "html",
+          "action": "compare-html",
+          "check": "html",
+          "blocks": [
+            "content-write"
+          ]
+        }
+      ]
+    },
+    "0.3.3": {
+      "steps": [
+        {
+          "id": "review-reuse",
+          "applies_when": {
+            "condition": "baseline-or-input-change",
+            "before": "0.3.3"
+          },
+          "scope": "reviews",
+          "action": "verify-existing-reviews",
+          "check": "reviews",
+          "blocks": [],
+          "aliases": [
+            "review-fingerprints"
+          ]
+        }
+      ]
+    },
+    "0.3.4": {
+      "steps": [
+        {
+          "id": "local-state",
+          "applies_when": {
+            "condition": "baseline-or-input-change",
+            "before": "0.3.4"
+          },
+          "scope": "state",
+          "action": "initialize-state",
+          "check": "state",
+          "blocks": []
+        }
+      ]
+    }
+  },
+  "defaults": {
+    "prerequisites": [
+      "structure-valid"
+    ],
+    "acceptance": "verified-or-not-applicable",
+    "agent_next": "Run upgrade_check.py KB --deep; preserve missing materials and pending reviews"
+  }
+}

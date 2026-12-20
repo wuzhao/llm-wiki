@@ -2,7 +2,7 @@
 name: llm-wiki
 description: 管理由 raw/（含 raw/assets/ 附件）与 wiki/ 组成的本地 Markdown 知识库，用于初始化、素材摄入与更新、基于库内证据的查询、知识探索和健康维护。
 metadata:
-  version: 0.3.3
+  version: 0.3.4
   compatibility: macOS / Linux
 ---
 
@@ -65,3 +65,9 @@ metadata:
 先全局搜索引用，给出影响范围报告，逐项列明目标路径和关联页面。删除、重命名或批量改链接的授权边界见 `references/guardrails.md`。
 
 用户批准仅适用于报告中的确切目标，新增目标须重新报告并获准。获准后删除文件、清理残留引用，再执行共用写入收尾。
+
+## 库内升级与决定
+
+安装替换后立即按 preflight 执行升级检查。旧库首次使用也必须检查，不依赖模板更新。读取 [累积清单](references/migrations.json) 与 [升级说明](references/upgrade-policy.md)，仅分派已知本地动作，不执行数据中的命令。显式授权升级才可应用回执；unknown 不猜测历史版本，失败或缺材料保留待办。普通查询和只读 lint 可继续，写入前核对受影响步骤；回退或混装先恢复完整安装。
+
+重要决定使用 `scripts/decisions.py` 按范围与条件查询，仅确认记录权限和内容后追加。有效旧决定不再询问，冲突或条件变化须提示；不保存聊天全文，不替代来源证据和复核。

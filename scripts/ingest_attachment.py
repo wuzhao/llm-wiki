@@ -14,6 +14,8 @@ from wiki_io import checked_destination, create_unique_bytes
 
 
 def store_attachment(kb_dir, source, schema):
+    from wiki_upgrade import guard
+    guard(kb_dir, write=True)
     base, source = Path(kb_dir).resolve(), Path(source).resolve()
     missing = validate_structure(base, schema)
     if missing:
