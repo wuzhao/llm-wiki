@@ -12,7 +12,7 @@ status: stable
 #   - { by: human:<id>, at: <实际核验 ISO 时间> }
 # stale_after: <过期 ISO 时间>
 sources:
-  - { id: evidence-source, resource: <实际读取的来源相对路径> }
+  - { id: evidence-source, resource: ../summaries/<slug>.md }
 ---
 
 # <分析标题>
@@ -23,7 +23,7 @@ sources:
 
 ## 证据
 
-<!-- 列出实际证据，关键数值和引文补充 [^evidence-source] 与对应脚注；无需同时存在实体和概念两类来源。 -->
+<!-- 按实际证据替换包内相对路径。0.3 直接引用本地 raw 时使用显式关联的来源 URI。列出实际证据，关键数值和引文补充 [^evidence-source] 与对应脚注；无需同时存在实体和概念两类来源。 -->
 
 ## 盲点与后续
 ```

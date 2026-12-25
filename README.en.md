@@ -1,6 +1,6 @@
 # LLM Wiki
 
-![Version](https://img.shields.io/badge/version-0.3.4-blue.svg) ![License](https://img.shields.io/badge/license-MIT-green.svg)
+![Version](https://img.shields.io/badge/version-0.4.0-blue.svg) ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
 [简体中文](README.md) | **English**
 
@@ -212,7 +212,7 @@ The wiki persists independently of a chat session as local Markdown with YAML me
 
 The index locates content, the overview describes coverage, and monthly logs record operations and pending reviews. Back up the complete knowledge base: logs summarize changes but do not provide a full file history. After manual edits, ask the agent to check references and navigation.
 
-See the [schema guide](references/schema.md), [schema.json](references/schema.json), and this project's [OKF 0.2 frontmatter profile](references/okf-frontmatter.md) for the file conventions.
+See the [schema guide](references/schema.md), [schema.json](references/schema.json), and this project's [OKF 0.2 / 0.3 frontmatter profile](references/okf-frontmatter.md) for the file conventions.
 
 ### Language and schema
 

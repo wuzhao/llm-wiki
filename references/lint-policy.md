@@ -48,7 +48,7 @@ lint 目标：发现结构、链接、知识关系、冲突和陈旧性问题，
 ### Frontmatter
 
 - 使用 YAML 解析器验证语法，不使用按冒号拆行的近似解析。
-- `wiki/index.md` 按 OKF 0.2 根 index profile 校验，只保留 `okf_version`。
+- `wiki/index.md` 按自身版本校验，兼容 0.2 与 0.3；保留标题、许可与扩展，不自动升级未声明版本或旧库。
 - 页面字段与 raw 元数据维护遵循 `okf-frontmatter.md` 的各类 profile。
 - raw 同时存在 `resource` 与旧字段 `source_url` 且值不一致时，报告中等问题；不自动覆盖、删除或迁移来源地址字段。
 - wiki 概念文档要求 `type` 为非空字符串，并按 `schema.json` 的路径映射校验和补齐；`title`、`description` 与 `tags` 作为本项目推荐字段检查。
@@ -90,7 +90,7 @@ lint 目标：发现结构、链接、知识关系、冲突和陈旧性问题，
 ### 陈旧性
 
 - `stale_after` 到期时报告陈旧页面。
-- 按 OKF 0.2 读取 `verified[].at`、`generated.at` 与 `stale_after`；为旧页面兼容读取 `verified_at`、`last_reviewed` 与 `timestamp`。
+- 旧库按 OKF 0.2 读取 `verified[].at`、`generated.at` 与 `stale_after`；为旧页面兼容读取 `verified_at`、`last_reviewed` 与 `timestamp`。
 - 页面超过 `schema.json` 的复核周期且没有更新验证信息时，报告待复核。
 - `status: deprecated` 页面保留历史，但不重复报告陈旧性。
 - 本地来源继续使用 `source_file_sha256` 检查源文件变化。

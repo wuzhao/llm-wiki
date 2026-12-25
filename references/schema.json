@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "okf_version": "0.2",
+  "okf_version": "0.3",
   "paths": {
     "raw": "raw",
     "assets": "raw/assets",

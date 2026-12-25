@@ -100,6 +100,9 @@ def claim_blocks(prose):
 
 class ProvenanceGraph:
     def __init__(self, kb_dir, schema, resolve, documents=None, resolve_claim_link=None):
+        if '_okf_version' not in schema:
+            from okf_metadata import bundle_version
+            schema = {**schema, '_okf_version': bundle_version(kb_dir)}
         self.schema, self.kb_dir = schema, kb_dir
         self.resolve_claim_link = resolve_claim_link
         if documents is None:
@@ -112,10 +115,16 @@ class ProvenanceGraph:
         raw_prefix = schema["paths"]["raw"] + "/"
         self.raw = {path: document for path, document in self.documents.items() if path.startswith(raw_prefix)}
         self.latest = latest_sources(self.raw, kb_dir)
+        self.lifecycle_errors = {}
+        if schema.get('_okf_version', '0.2') == '0.3':
+            from okf_semantics import lifecycle_errors
+            self.lifecycle_errors = lifecycle_errors(self.documents, resolve)
         self.edges = defaultdict(set)
         self.current_edges = defaultdict(set)
         self.reverse = defaultdict(set)
         self.entries = {}
+        self.source_counts = {}
+        self.grant_errors = defaultdict(list)
         self.walk_cache = {}
         self.evidence_documents = {}
         self.evidence_indexes = {}
@@ -123,11 +132,19 @@ class ProvenanceGraph:
         self.drift_advice = defaultdict(set)
         for path, document in self.documents.items():
             sources = document["metadata"].get("sources", [])
+            if isinstance(sources, dict) and self.schema.get('_okf_version') == '0.3':
+                sources = [sources]
+            self.source_counts[path] = len(sources) if isinstance(sources, list) else 0
             entries = []
             for source in sources if isinstance(sources, list) else []:
                 if not isinstance(source, dict) or not isinstance(source.get("resource"), str):
                     continue
-                result = resolve(path, source["resource"])
+                from wiki_local_sources import resolve_local
+                result = resolve_local(kb_dir, path, source['resource'])
+                if result is None:
+                    result = resolve(path, source['resource'])
+                if result.get('grant_error'):
+                    self.grant_errors[path].append({'uri': source['resource'], 'reason': result['grant_error']})
                 target = result.get("relative")
                 entries.append((source, target, result.get("external", False)))
                 if target:
@@ -166,7 +183,11 @@ class ProvenanceGraph:
     def generated_at(self, path):
         metadata = self.documents[path]["metadata"]
         generated = metadata.get("generated")
-        return parse_datetime(generated.get("at")) if isinstance(generated, dict) else None
+        parser = parse_datetime
+        if self.schema.get('_okf_version') == '0.3' and path.startswith('wiki/'):
+            from okf_semantics import timestamp
+            parser = timestamp
+        return parser(generated.get('at')) if isinstance(generated, dict) else None
 
     def dependency_drift(self, path, level="🟡"):
         reachable, queue = {path}, [path]
@@ -218,6 +239,8 @@ class ProvenanceGraph:
         # One reachable leaf does not imply direct transcription: an intermediary
         # can aggregate or process it, and an unresolved second source can be lost.
         sources = metadata.get("sources")
+        if isinstance(sources, dict) and self.schema.get('_okf_version') == '0.3':
+            sources = [sources]
         entries = self.entries.get(path, [])
         if (path.startswith(self.schema["paths"]["summaries"] + "/")
                 and isinstance(sources, list) and len(sources) == len(entries) == 1):
@@ -246,7 +269,7 @@ class ProvenanceGraph:
             leaves, seen, cycle = self.walk(via)
             complete = all(
                 self.entries.get(node)
-                and len(self.entries[node]) == len(self.documents[node]['metadata'].get('sources', []))
+                and len(self.entries[node]) == self.source_counts[node]
                 and all(target in self.documents and not external for _, target, external in self.entries[node])
                 for node in seen - self.raw.keys() if node in self.documents)
             if leaves and complete and not cycle and path not in seen and seen <= self.documents.keys():
@@ -276,15 +299,17 @@ class ProvenanceGraph:
                       cross_page_sources=routes, review_dependencies=sorted(dependencies))]
 
     def check(self, path, body, metadata):
+        from okf_semantics import INACTIVE_REPLACEMENT
+        issues = [issue('🔵' if error == INACTIVE_REPLACEMENT else '🔴', error, '核对替代目标，保留历史页面')
+                  for error in self.lifecycle_errors.get(path, [])]
         required_roots = tuple(self.schema["paths"][key] + "/" for key in ("summaries", "entities", "concepts", "analyses", "hubs"))
         if not path.startswith(required_roots):
-            return []
+            return issues
         prose = mask_claim_markup(mask_non_prose(body))
         if (path.startswith(self.schema["paths"]["hubs"] + "/")
                 and not metadata.get("sources") and not claim_literals(prose)
                 and not re.search(r"\[\^[^\]\n]+\]", prose)):
-            return []
-        issues = []
+            return issues
         links = self.claim_links(path, body)
         entries = self.entries.get(path, [])
         page_raw = self.single_raw_summary(path, metadata)
@@ -293,7 +318,7 @@ class ProvenanceGraph:
         leaves, _, cycle = self.walk(path)
         if cycle:
             issues.append(issue("🔴", "来源链存在循环引用", "核对派生关系并补充原始证据，不自动改写"))
-        if entries and not leaves:
+        if entries and not leaves and path not in self.grant_errors:
             issues.append(issue("🟡", "来源链未到达 raw 原始快照", "保留外部出处，并补充可回查的 raw 快照"))
         reasons = self.dependency_drift(path)
         if reasons:

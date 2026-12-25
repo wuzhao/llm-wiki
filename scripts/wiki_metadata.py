@@ -26,7 +26,10 @@ class UniqueKeyLoader(yaml.SafeLoader):
         return super().construct_mapping(node, deep=deep)
 
 
-def split_frontmatter(content):
+def split_frontmatter(content, version="0.2"):
+    if version == "0.3":
+        from okf_metadata import split_frontmatter as parse_core
+        return parse_core(content, version)
     match = FRONTMATTER_RE.match(content)
     if not match:
         without_bom = content.removeprefix("\ufeff")

@@ -1,6 +1,6 @@
 # LLM Wiki
 
-![Version](https://img.shields.io/badge/version-0.3.4-blue.svg) ![License](https://img.shields.io/badge/license-MIT-green.svg)
+![Version](https://img.shields.io/badge/version-0.4.0-blue.svg) ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
 **简体中文** | [English](README.en.md)
 
@@ -215,7 +215,7 @@ lint 按全库来源版本识别最新 raw，仅对最新快照检查正文链�
 
 已保存的来源身份不随路径变化重算，新摄入的库内文件使用相对路径。文件或 URL 迁移后，可在核对来源对应关系后用 `--source-id` 接续版本，保留旧快照；具体见 [来源迁移与版本接续](references/ingest-policy.md#来源迁移与版本接续)。
 
-目录和字段见 [结构说明](references/schema.md)、[schema.json](references/schema.json)；Frontmatter 见 [OKF 0.2 profile](references/okf-frontmatter.md)。
+目录和字段见 [结构说明](references/schema.md)、[schema.json](references/schema.json)；Frontmatter 见 [OKF 0.2 / 0.3 profile](references/okf-frontmatter.md)。
 
 ### 语言与结构字段
 

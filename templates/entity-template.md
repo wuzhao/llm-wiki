@@ -29,5 +29,5 @@ sources:
 <!-- 按实际信息添加详情。有实际关系且目标页存在时再添加相关实体或概念，无需保留空小节。 -->
 
 ## 来源
-- [[summaries/<slug>]]：YYYY-MM-DD
+- [来源摘要](../summaries/<slug>.md)：YYYY-MM-DD
 ```

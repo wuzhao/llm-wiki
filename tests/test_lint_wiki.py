@@ -37,7 +37,7 @@ class LintWikiTests(unittest.TestCase):
             elif relative == SCHEMA["paths"]["index"]:
                 sections = "\n\n".join(f"## {name}" for name in SCHEMA["index_sections"].values())
                 path.write_text(
-                    markdown({"okf_version": SCHEMA["okf_version"]}, f"# 索引\n\n{sections}"),
+                    markdown({"okf_version": "0.2"}, f"# 索引\n\n{sections}"),
                     encoding="utf-8",
                 )
             elif relative == SCHEMA["paths"]["overview"]:
@@ -463,10 +463,10 @@ class LintWikiTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("发现问题 0", result.stdout)
 
-    def test_fix_updates_index_okf_version_without_duplicate_key(self):
+    def test_fix_preserves_legacy_index_version_without_duplicate_key(self):
         index = self.kb / SCHEMA["paths"]["index"]
         index.write_text(
-            markdown({"okf_version": "0.1"}, "# 索引"),
+            markdown({"okf_version": "0.2"}, "# 索引"),
             encoding="utf-8",
         )
         result = self.run_lint("--fix")
@@ -474,7 +474,7 @@ class LintWikiTests(unittest.TestCase):
         content = index.read_text(encoding="utf-8")
         self.assertEqual(content.count("okf_version:"), 1)
         metadata = yaml.safe_load(content.split("---\n", 2)[1])
-        self.assertEqual(metadata["okf_version"], SCHEMA["okf_version"])
+        self.assertEqual(metadata["okf_version"], "0.2")
 
     def test_invalid_yaml_is_reported_without_rewrite(self):
         path = self.kb / "wiki" / "concepts" / "invalid.md"

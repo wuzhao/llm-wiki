@@ -11,7 +11,7 @@
 ## 配置字段
 
 - `schema_version`：schema 版本。
-- `okf_version`：wiki bundle 使用的 OKF 版本。
+- `okf_version`：新库默认的 OKF 版本；既有库按自身索引识别，缺省保留 0.2，不随此配置升级。
 - `paths`：知识库标准路径。
 - `required_paths`：非 init workflow 的前置必需结构。
 - `document_types`：文件路径到 OKF `type` 的映射。

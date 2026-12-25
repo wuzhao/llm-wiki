@@ -15,12 +15,15 @@ class WikiSnapshot:
     errors: dict
     originals: dict = field(default_factory=dict)
     parsed: dict = field(default_factory=dict)
+    version: str = "0.2"
 
-    def parse(self, content):
+    def parse(self, content, relative="wiki/index.md"):
         """Cache exact text per scan, returning isolated mutable metadata."""
-        if content not in self.parsed:
-            self.parsed[content] = split_frontmatter(content)
-        frontmatter, metadata, body, error = self.parsed[content]
+        version = self.version if relative.startswith('wiki/') else '0.2'
+        key = (version, content) if version == '0.3' else content
+        if key not in self.parsed:
+            self.parsed[key] = split_frontmatter(content, version) if version == "0.3" else split_frontmatter(content)
+        frontmatter, metadata, body, error = self.parsed[key]
         return frontmatter, deepcopy(metadata), body, error
 
     def read(self, relative):
@@ -33,11 +36,11 @@ class WikiSnapshot:
 
 
 def load_snapshot(kb_dir, schema, target_index):
-    text, parsed = {}, {}
+    text, parsed = dict(target_index.get("content_cache", {})), {}
     documents, errors = load_documents(
         kb_dir, [schema["paths"]["raw"], schema["paths"]["wiki"]], text_cache=text,
         scan_errors=target_index["scan_errors"], excluded_roots=[schema["paths"]["assets"]],
         parse_cache=parsed,
     )
     target_index["content_cache"] = text
-    return WikiSnapshot(Path(kb_dir), documents, text, errors, dict(text), parsed)
+    return WikiSnapshot(Path(kb_dir), documents, text, errors, dict(text), parsed, target_index.get("okf_version", "0.2"))

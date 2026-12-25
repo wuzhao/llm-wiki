@@ -20,7 +20,7 @@ class UpgradeTests(unittest.TestCase):
 
     def test_initialization_and_readonly(self):
         before = snapshot(self.kb)
-        self.assertEqual(inspect(self.kb)['baseline'], '0.3.4')
+        self.assertEqual(inspect(self.kb)['baseline'], '0.4.0')
         guard(self.kb)
         deep_check(self.kb)
         self.assertEqual(before, snapshot(self.kb))
@@ -30,7 +30,7 @@ class UpgradeTests(unittest.TestCase):
         before = snapshot(self.kb)
         self.assertEqual(inspect(self.kb)['baseline'], 'unknown')
         other = initialize_kb(self.base / 'other')
-        self.assertEqual(inspect(other)['baseline'], '0.3.4')
+        self.assertEqual(inspect(other)['baseline'], '0.4.0')
         self.assertEqual(before, snapshot(self.kb))
 
     def test_partial_receipt_idempotency(self):
@@ -41,12 +41,12 @@ class UpgradeTests(unittest.TestCase):
         save_receipt(self.kb, {'one': {'status': 'verified'}}, ['review-reuse'])
         self.assertEqual(before, snapshot(self.kb))
         save_receipt(self.kb, {'one': {'status': 'verified'}}, [])
-        self.assertEqual(inspect(self.kb)['baseline'], '0.3.4')
+        self.assertEqual(inspect(self.kb)['baseline'], '0.4.0')
 
     def test_rollback_blocks_write_but_reads_work(self):
         path = system_path(self.kb, 'upgrade-state.json')
         data = json.loads(path.read_text())
-        data['completed_version'] = '0.3.5'
+        data['completed_version'] = '0.4.1'
         path.write_text(json.dumps(data))
         guard(self.kb)
         with self.assertRaises(ValueError):
@@ -125,6 +125,9 @@ class UpgradeTests(unittest.TestCase):
             load_manifest(root)
 
     def test_selective_protection_prevents_partial_batch_and_allows_repair(self):
+        # This fixture intentionally covers the legacy local raw path profile.
+        index = self.kb / 'wiki/index.md'
+        index.write_text(index.read_text().replace('"0.3"', '"0.2"'))
         from kb_fixture import markdown
         from wiki_io import WritePlan
         from wiki_upgrade import affected_writes
@@ -160,7 +163,7 @@ class UpgradeTests(unittest.TestCase):
         results, pending = deep_check(self.kb)
         self.assertFalse(pending)
         save_receipt(self.kb, results, pending)
-        self.assertEqual(inspect(self.kb)['baseline'], '0.3.4')
+        self.assertEqual(inspect(self.kb)['baseline'], '0.4.0')
         before = snapshot(self.kb)
         results2, pending2 = deep_check(self.kb)
         # Applicability is recomputed; writing identical verified facts remains safe.

@@ -43,8 +43,11 @@ def main():
     errors = {**index["scan_errors"], **graph.errors}
     result = {"sources": snapshots,
               "affected": graph.affected(sources), "read_errors": errors}
+    if graph.grant_errors:
+        result['unresolved_local_sources'] = graph.grant_errors
+        result['notice'] = '影响范围可能不完整，请用 bind_source.py --list 检查关联，核实后逐项续期'
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    return 1 if errors else 0
+    return 1 if errors or graph.grant_errors else 0
 
 
 if __name__ == "__main__":

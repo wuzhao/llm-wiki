@@ -89,12 +89,19 @@ def walk_visible_files(root, errors=None, kb_dir=None, excluded_roots=(), skippe
 
 def load_documents(kb_dir, roots, text_cache=None, scan_errors=None, excluded_roots=(), parse_cache=None, skipped_paths=None):
     base = Path(kb_dir).resolve()
+    from okf_metadata import bundle_version
+    version = bundle_version(base, text_cache)
+    if version not in ('0.2', '0.3'):
+        return {}, {'wiki/index.md': '不支持的 okf_version，未扫描来源内容'}
     documents = {}
     errors = {}
     scan_errors = {} if scan_errors is None else scan_errors
     excluded = [base / path for path in excluded_roots]
     for relative_root in roots:
         root = base / relative_root
+        if str(relative_root) == 'wiki' and root.is_symlink():
+            errors[str(relative_root)] = 'wiki 包根不得为符号链接'
+            continue
         if skipped_paths is not None and root.is_symlink():
             skipped_paths[str(relative_root)] = "symbolic link"
             continue
@@ -112,15 +119,16 @@ def load_documents(kb_dir, roots, text_cache=None, scan_errors=None, excluded_ro
                 continue
             relative = path.relative_to(base).as_posix()
             try:
-                text = path.read_bytes().decode("utf-8")
+                text = text_cache[relative] if text_cache is not None and relative in text_cache else path.read_bytes().decode("utf-8")
                 if text_cache is not None:
                     text_cache[relative] = text
+                parse_key = (version, text) if version == '0.3' and relative.startswith('wiki/') else text
                 if parse_cache is None:
-                    parsed = split_frontmatter(text)
+                    parsed = (split_frontmatter(text, "0.3") if version == "0.3" and relative.startswith("wiki/") else split_frontmatter(text))
                 else:
-                    if text not in parse_cache:
-                        parse_cache[text] = split_frontmatter(text)
-                    parsed = parse_cache[text]
+                    if parse_key not in parse_cache:
+                        parse_cache[parse_key] = (split_frontmatter(text, "0.3") if version == "0.3" and relative.startswith("wiki/") else split_frontmatter(text))
+                    parsed = parse_cache[parse_key]
                 _, metadata, body, error = parsed
                 if parse_cache is not None:
                     metadata = copy.deepcopy(metadata)

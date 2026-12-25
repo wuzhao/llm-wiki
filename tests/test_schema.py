@@ -48,7 +48,7 @@ class SchemaTests(unittest.TestCase):
                         load_schema(path)
 
     def test_named_paths_are_required_and_limits_are_positive(self):
-        self.assertEqual(SCHEMA["okf_version"], "0.2")
+        self.assertEqual(SCHEMA["okf_version"], "0.3")
         self.assertFalse(set(SCHEMA["paths"].values()) - set(SCHEMA["required_paths"]))
         self.assertTrue(all(
             isinstance(value, int) and not isinstance(value, bool) and value > 0
@@ -72,7 +72,7 @@ class SchemaTests(unittest.TestCase):
                 self.assertIsNotNone(match)
                 self.assertEqual(match.group(1), infer_document_type(relative_path, SCHEMA))
 
-    def test_index_template_is_okf_0_2_root_index_without_example_links(self):
+    def test_index_template_is_okf_0_3_root_index_without_example_links(self):
         content = load_markdown_template("index-template.md")
         metadata = yaml.safe_load(content.split("---\n", 2)[1])
         self.assertEqual(metadata, {"okf_version": SCHEMA["okf_version"]})

@@ -282,6 +282,11 @@ def main():
         
     # Output only the absolute path to stdout so the Agent can easily capture it
     print(filepath)
+    from okf_metadata import bundle_version
+    if bundle_version(args.kb_dir) == '0.3':
+        from wiki_local_sources import source_uri
+        relative = filepath.resolve().relative_to(Path(args.kb_dir).resolve()).as_posix()
+        print('本地来源 URI: ' + source_uri(relative) + '；建页后运行 bind_source.py 显式关联', file=sys.stderr)
 
 if __name__ == "__main__":
     main()

@@ -63,11 +63,26 @@ def match_snippet(text, span, limit):
     return line[offset:offset + limit].rstrip()
 
 
-def search_documents(documents, terms, schema, document_type=None, tag=None, domain=None):
+def search_documents(documents, terms, schema, document_type=None, tag=None, domain=None, include_history=False, *, skipped_paths=None):
     terms = {normalize_term(term) for term in terms if normalize_term(term)}
+    if schema.get('_okf_version') == '0.3':
+        # Exclude operational pages before alias expansion as well as ranking.
+        logs = schema['paths']['logs'] + '/'
+        candidates = {}
+        for path, document in documents.items():
+            if path.startswith(logs) or Path(path).name in ('index.md', 'log.md'):
+                if skipped_paths is not None:
+                    skipped_paths[path] = 'not a knowledge candidate'
+                continue
+            candidates[path] = document
+        documents = candidates
     expanded = set(terms)
     for document in documents.values():
-        metadata = document["metadata"]
+        metadata = document['metadata']
+        if schema.get('_okf_version') == '0.3' and not include_history:
+            from okf_semantics import signals
+            if not signals(metadata)['current']:
+                continue
         aliases = metadata.get("aliases", [])
         names = [metadata.get("title", ""), *(aliases if isinstance(aliases, list) else [])]
         names = {normalize_term(name) for name in names if isinstance(name, str) and normalize_term(name)}
@@ -75,12 +90,19 @@ def search_documents(documents, terms, schema, document_type=None, tag=None, dom
             expanded.update(names)
     results = []
     for path, document in documents.items():
-        if not is_knowledge_page(path, schema):
+        metadata = document['metadata']
+        modern = schema.get('_okf_version') == '0.3'
+        if modern:
+            from okf_semantics import signals
+            if not isinstance(metadata.get('type'), str) or not metadata['type'].strip():
+                continue
+            if not include_history and not signals(metadata)['current']:
+                continue
+        elif not is_knowledge_page(path, schema):
             continue
-        metadata = document["metadata"]
         if document_type and metadata.get("type") != document_type:
             continue
-        if tag and (not isinstance(metadata.get("tags"), list) or tag not in metadata["tags"]):
+        if tag and tag not in (metadata.get("tags", []) if isinstance(metadata.get("tags"), list) else [metadata.get("tags")]):
             continue
         if domain and metadata.get("domain") != domain:
             continue
@@ -109,14 +131,19 @@ def search_documents(documents, terms, schema, document_type=None, tag=None, dom
                         "matched_terms": sorted(matched), "match_kind": [kind for kind, matches in (("metadata", matched_metadata), ("body", matched_body)) if matches],
                         "line": document.get("body_start_line", 1) + line_index if line_index is not None else 1,
                         "snippet": snippet})
+        if modern:
+            state = signals(metadata)
+            results[-1].update(trust=state['trust'], fresh=state['fresh'])
     results.sort(key=lambda item: (-len(set(item["matched_terms"]) & set(terms)), -len(item["matched_terms"]), item["path"]))
     return results, expanded
 
 
 class SearchSession:
     """Keep one query's candidates in memory; refresh explicitly after edits."""
-    def __init__(self, base, schema, terms, document_type=None, tag=None, domain=None):
-        self.base, self.schema, self.terms = base, schema, terms
+    def __init__(self, base, schema, terms, document_type=None, tag=None, domain=None, include_history=False):
+        from okf_metadata import bundle_version
+        self.base, self.schema, self.terms = base, {**schema, '_okf_version': bundle_version(base)}, terms
+        self.include_history = include_history
         self.filters = document_type, tag, domain
         self.refresh()
 
@@ -125,7 +152,7 @@ class SearchSession:
         documents, self.errors = load_documents(self.base, [self.schema["paths"]["wiki"]],
                                                skipped_paths=self.skipped_paths)
         for path, document in list(documents.items()):
-            if not is_knowledge_page(path, self.schema):
+            if self.schema.get('_okf_version') != '0.3' and not is_knowledge_page(path, self.schema):
                 self.skipped_paths[path] = "not a knowledge candidate"
                 del documents[path]
                 continue
@@ -135,7 +162,9 @@ class SearchSession:
             except (ValueError, TypeError, RecursionError) as exc:
                 self.errors[path] = f"元数据无法序列化: {exc}"
                 del documents[path]
-        self.results, self.expanded = search_documents(documents, self.terms, self.schema, *self.filters)
+        self.results, self.expanded = search_documents(documents, self.terms, self.schema, *self.filters,
+                                                               include_history=self.include_history,
+                                                               skipped_paths=self.skipped_paths)
 
     def page(self, offset, limit):
         if (not isinstance(offset, int) or isinstance(offset, bool) or offset < 0
@@ -153,6 +182,7 @@ def main():
     parser.add_argument("query", nargs="+")
     parser.add_argument("--type", dest="document_type")
     parser.add_argument("--tag")
+    parser.add_argument("--history", action="store_true", help="Include deprecated and unknown lifecycle states")
     parser.add_argument("--domain")
     parser.add_argument("--limit", type=int, help="Candidate batch size; defaults to schema query budget")
     parser.add_argument("--offset", type=int, default=0)
@@ -170,7 +200,7 @@ def main():
         terms = {normalize_term(value) for value in args.query if normalize_term(value)}
         if not terms:
             parser.error("查询词不能为空")
-        session = SearchSession(base, schema, terms, args.document_type, args.tag, args.domain)
+        session = SearchSession(base, schema, terms, args.document_type, args.tag, args.domain, args.history)
     except (SchemaError, OSError, ValueError) as exc:
         parser.error(str(exc))
     def emit(payload):

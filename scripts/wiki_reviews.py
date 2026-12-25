@@ -71,7 +71,7 @@ def semantic_source(source):
     return projected
 
 
-def dependency_fingerprint(text, parsed):
+def dependency_fingerprint(text, parsed, *, modern=False):
     """Hash the exact body and conservative semantic frontmatter projection."""
     _, metadata, body, error = parsed
     if error:
@@ -87,6 +87,12 @@ def dependency_fingerprint(text, parsed):
         omit_workflow_entries(synthesis, 'deferred', {'name', 'type', 'aliases', 'reason', 'next_when'})
         if synthesis:
             semantic['synthesis'] = synthesis
+    if modern:
+        for field in ('verified', 'sources'):
+            if isinstance(semantic.get(field), dict):
+                semantic[field] = [semantic[field]]
+            elif semantic.get(field) in (None, '', []):
+                semantic.pop(field, None)
     omit_workflow_entries(semantic, 'verified', {'by', 'at'})
     if isinstance(semantic.get('sources'), list):
         semantic['sources'] = [semantic_source(source) for source in semantic['sources']]
@@ -152,10 +158,15 @@ def annotate_reviews(all_issues, snapshot, records, rules_fingerprint):
     prior = {record['id']: record for record in records}
     exported, used = {}, set()
     cache = getattr(snapshot, 'parsed', {})
-    hashes = {path: dependency_fingerprint(text, cache.get(text) or split_frontmatter(text))
+    version = getattr(snapshot, 'version', '0.2')
+    def parsed_dependency(path, text):
+        key = (version, text) if version == '0.3' and path.startswith('wiki/') else text
+        return cache.get(key) or (snapshot.parse(text, path) if hasattr(snapshot, 'version') else snapshot.parse(text))
+    hashes = {path: dependency_fingerprint(text, parsed_dependency(path, text),
+                                           modern=version == '0.3' and path.startswith('wiki/'))
               for path, text in snapshot.originals.items()}
     metadata_cache = {}
-    compatible_rules = compatible_review_rules(rules_fingerprint)
+    compatible_rules = compatible_review_rules(rules_fingerprint) if version == '0.2' else []
     legacy_rules = legacy_review_rules()
     for path, finding in all_issues:
         options = []
@@ -163,7 +174,7 @@ def annotate_reviews(all_issues, snapshot, records, rules_fingerprint):
         for via, sources in routes:
             for source in sources:
                 if source not in metadata_cache:
-                    metadata_cache[source] = metadata_evidence(snapshot.originals.get(source, ''), snapshot.parse)
+                    metadata_cache[source] = metadata_evidence(snapshot.originals.get(source, ''), lambda text: parsed_dependency(source, text))
                 options.extend({'path': source, **item, **({'via': via} if via else {})}
                                for item in metadata_cache[source])
         finding['metadata_evidence'] = options

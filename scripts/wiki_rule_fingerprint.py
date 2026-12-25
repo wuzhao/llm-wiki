@@ -8,6 +8,7 @@ from pathlib import Path
 CORE_MODULES = (
     'wiki_numbers.py', 'wiki_evidence.py', 'wiki_provenance.py', 'wiki_reviews.py',
     'markdown_links.py', 'wiki_links.py', 'wiki_sources.py', 'wiki_metadata.py',
+    'wiki_upgrade.py', 'okf_metadata.py', 'okf_check.py', 'wiki_local_sources.py', 'okf_semantics.py',
     'wiki_fragments.py', 'wiki_review_policy.py', 'wiki_scan.py', 'wiki_rule_fingerprint.py',
 )
 CONFIG_INCLUDED = {'resolve_within', 'is_asset_path', 'infer_document_type',

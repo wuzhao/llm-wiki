@@ -1,0 +1,70 @@
+"""Generate actual nonempty old-version records, then validate exact compatibility."""
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
+
+from kb_fixture import ROOT, page, snapshot
+from wiki_rule_fingerprint import checker_fingerprint
+
+
+class LegacyReuseTests(unittest.TestCase):
+    def command(self, root, script, kb, *args):
+        result = subprocess.run([sys.executable, str(root / 'scripts' / script), str(kb), *args],
+                                text=True, capture_output=True,
+                                env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result.stdout
+
+    def exercise(self, reference, candidate):
+        with tempfile.TemporaryDirectory() as directory:
+            temp = Path(directory)
+            old = temp / 'old'
+            old.mkdir()
+            archive = subprocess.check_output(['git', 'archive', '--format=tar', reference], cwd=ROOT)
+            with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+                tar.extractall(old, filter='data')
+            kb = temp / 'kb'
+            self.command(old, 'init_wiki.py', kb)
+            raw = kb / 'raw/a.md'
+            raw.write_text(page('source-material', '原文', 'one person succeeded'))
+            summary = kb / 'wiki/summaries/a.md'
+            summary.write_text(page('source-summary', '摘要',
+                '## 摘要\n\n只有一人成功。\n\n## 关键要点\n\n成功者数量需要核对。',
+                sources=[{'id': 'a', 'resource': '../../raw/a.md'}]))
+            reviews = temp / 'reviews.json'
+            self.command(old, 'lint_wiki.py', kb, '--review-template', str(reviews))
+            data = json.loads(reviews.read_text())
+            self.assertTrue(data['records'])
+            for record in data['records']:
+                record.update(status='supported', reason='原文明确只有一人成功。', reviewer='Agent:regression',
+                              reviewed_at='2026-12-25T00:00:00Z',
+                              evidence=[{'path': 'raw/a.md', 'quote': 'one person succeeded'}])
+            reviews.write_text(json.dumps(data, ensure_ascii=False))
+            self.assertIn('已有有效复核记录', self.command(old, 'lint_wiki.py', kb, '--review-file', str(reviews)))
+            before = snapshot(kb)
+            output = self.command(candidate, 'lint_wiki.py', kb, '--review-file', str(reviews))
+            self.assertIn('已有有效复核记录', output)
+            self.assertNotIn('未复用', output)
+            self.assertEqual(before, snapshot(kb))
+            raw.write_text(page('source-material', '原文', 'two people succeeded'))
+            self.assertIn('未复用', self.command(candidate, 'lint_wiki.py', kb, '--review-file', str(reviews)))
+            raw.write_bytes(before['raw/a.md'])
+            (kb / 'wiki/index.md').write_text((kb / 'wiki/index.md').read_text().replace('"0.2"', '"0.3"'))
+            self.assertIn('未复用', self.command(candidate, 'lint_wiki.py', kb, '--review-file', str(reviews)))
+            return {record['rules'] for record in data['records']}
+
+    def test_real_034_and_033(self):
+        for reference in ('3dc082a', 'b25e9ee'):
+            with self.subTest(reference=reference):
+                self.exercise(reference, ROOT)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -23,10 +23,10 @@ class ReleaseRefinementTests(unittest.TestCase):
 
     def test_compatible_version_needs_no_migration(self):
         skill = self.root / 'SKILL.md'
-        skill.write_text(skill.read_text().replace('version: 0.3.4', 'version: 0.3.5'))
+        skill.write_text(skill.read_text().replace('version: 0.4.0', 'version: 0.4.1'))
         self.refresh()
         check_installation(self.root)
-        self.assertNotIn('0.3.5', load_manifest(self.root)['versions'])
+        self.assertNotIn('0.4.1', load_manifest(self.root)['versions'])
         self.assertFalse(check_release(self.root))
 
     def test_missing_installation_and_missing_entry(self):
@@ -83,9 +83,9 @@ class ReleaseRefinementTests(unittest.TestCase):
         self.assertFalse(pending)
         self.assertTrue(all(not row['applicable'] for row in result.values()))
         skill = self.root / 'SKILL.md'
-        skill.write_text(skill.read_text().replace('version: 0.3.4', 'version: 0.3.5'))
+        skill.write_text(skill.read_text().replace('version: 0.4.0', 'version: 0.4.1'))
         self.refresh()
-        with patch('wiki_upgrade.ROOT', self.root), patch('wiki_upgrade.skill_version', return_value='0.3.5'):
+        with patch('wiki_upgrade.ROOT', self.root), patch('wiki_upgrade.skill_version', return_value='0.4.1'):
             self.assertFalse(inspect(kb)['pending'])
             result, pending = deep_check(kb)
         self.assertFalse(pending)

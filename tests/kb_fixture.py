@@ -11,7 +11,15 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import yaml
 
-from init_wiki import initialize_kb
+from init_wiki import initialize_kb as initialize_current_kb
+
+
+def initialize_kb(directory):
+    """Existing test corpus explicitly exercises the legacy 0.2 profile."""
+    target = initialize_current_kb(directory)
+    index = target / 'wiki/index.md'
+    index.write_text(index.read_text().replace('okf_version: "0.3"', 'okf_version: "0.2"'))
+    return target
 
 
 def snapshot(directory):

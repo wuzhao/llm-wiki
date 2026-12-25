@@ -96,7 +96,7 @@ class UpgradeIntegrationTests(unittest.TestCase):
             def finish():
                 index = kb / 'wiki/index.md'
                 from wiki_config import render_markdown_template
-                text = render_markdown_template('index-template.md')
+                text = render_markdown_template('index-template.md').replace('okf_version: "0.3"', 'okf_version: "0.2"')
                 for folder, heading in [('summaries', '素材来源'), ('entities', '实体')]:
                     entries = ''.join('\n- [[' + str(p.relative_to(kb / 'wiki')).removesuffix('.md') + ']]' for p in (kb / 'wiki' / folder).glob('*.md'))
                     text = text.replace('## ' + heading, '## ' + heading + entries)

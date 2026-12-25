@@ -2,7 +2,7 @@
 name: llm-wiki
 description: 管理由 raw/（含 raw/assets/ 附件）与 wiki/ 组成的本地 Markdown 知识库，用于初始化、素材摄入与更新、基于库内证据的查询、知识探索和健康维护。
 metadata:
-  version: 0.3.4
+  version: 0.4.0
   compatibility: macOS / Linux
 ---
 
@@ -26,6 +26,7 @@ metadata:
 | cleanup，删除内容 | 本文件的「清理内容」 |
 
 - 摄入、投喂、重新摄入、重新投喂及更新素材的请求均执行 ingest，由来源身份、内容变化与编译进度决定分支，不因再次输入就强制新增版本或重建页面。
+- 0.3 库的本地原件使用 `scripts/bind_source.py` 显式关联稳定来源 URI；每个来源单独授权。改页后用 `--list` 检查，核对后逐项 `--renew`。仅由 lint 安全补齐标题或类型时保留有效关联。0.3 的普通 Markdown 路径永不越出 wiki 包，旧 0.2 本地路径规则保持不变。
 - 写入前补读 `references/guardrails.md`、`references/okf-frontmatter.md`，只加载本次产物需要的 `templates/` 模板；用 `scripts/wiki_config.py --template <模板文件名>` 渲染当前版本与 UTC 时间，再填写知识内容。
 - 回查原始证据时读 `references/provenance-policy.md`；填写或复用复核记录、运行 `scripts/review_quality.py` 抽检时读 `references/review-workflow.md`；发现容量问题或用户要求结构治理时读 `references/scalability-policy.md`。
 - 引用粒度按 `references/provenance-policy.md` 的来源结构规则执行：单源摘要的直接转述可用页级来源；多源或聚合页的关键数字、日期和引文，以及任何知识页的校准值、派生值与直接引文须就地标注。
@@ -37,7 +38,7 @@ metadata:
 
 1. 能力声明真实：声明与实现一致。
 2. 前置检查硬校验：非 init 场景缺结构即停止。
-3. YAML frontmatter 遵循 OKF 0.2：概念文档仅 `type` 始终必填，raw、wiki 与系统页分别使用 `references/okf-frontmatter.md` 定义的 profile。
+3. YAML frontmatter 按库识别 OKF 0.2 或 0.3，新库默认 0.3，未声明旧库保留 0.2：概念文档仅 `type` 始终必填，raw、wiki 与系统页分别使用 `references/okf-frontmatter.md` 定义的 profile。
 4. lint 自动修复边界：默认 report-only；显式 `--fix` 才对安全子集自动补齐。仅最新 raw 允许补齐可确定的 `type`、`title`，历史 raw 整个文件只读；历史快照保留结构与完整性校验，跳过现行内容检查，范围见 `references/lint-policy.md`，所有 raw 正文始终只读；启发式项保持 report-only，禁止任何隐式破坏性改写。
 5. 日志 append-only：每个产生文件变更的 workflow 事务完成后追加一条记录，`wiki/logs/YYYYMM.md` 按月存储，只追加，不截断。
 

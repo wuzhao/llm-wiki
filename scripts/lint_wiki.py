@@ -63,6 +63,10 @@ def yaml_scalar(value):
     ).strip()
     if dumped.endswith("\n..."):
         dumped = dumped[:-4]
+    if isinstance(value, str):
+        from okf_metadata import CoreLoader
+        if yaml.compose(dumped, Loader=CoreLoader).tag != 'tag:yaml.org,2002:str':
+            return json.dumps(value, ensure_ascii=False)
     return dumped
 
 
@@ -111,7 +115,7 @@ def h1_title(body, filepath):
 
 def check_and_fix_frontmatter(filepath, content, kb_dir, schema, apply_fixes=False, *, parsed=None):
     relative_path = Path(filepath).resolve().relative_to(Path(kb_dir).resolve()).as_posix()
-    frontmatter, metadata, body, error = parsed if parsed is not None else split_frontmatter(content)
+    frontmatter, metadata, body, error = parsed if parsed is not None else split_frontmatter(content, __import__("okf_metadata").bundle_version(kb_dir) if relative_path.startswith("wiki/") else "0.2")
     # Repairs only replace top-level keys. Preserve the actual metadata for provenance.
     metadata = metadata.copy()
     issues = []
@@ -130,20 +134,14 @@ def check_and_fix_frontmatter(filepath, content, kb_dir, schema, apply_fixes=Fal
         issues.append(make_issue(level, problem, f"补全 {key} 为 {value}", line=1, is_auto=True))
 
     if relative_path == schema["paths"]["index"]:
+        if error == "缺少 YAML frontmatter":
+            return content, issues, metadata, body
         if error:
             issues.append(make_issue("🔴", error, "按 index 模板补充 okf_version", line=1))
             return content, issues, metadata, body
-        expected_version = schema["okf_version"]
-        if metadata.get("okf_version") != expected_version:
-            repair_field("okf_version", expected_version, "🔴", f"index 的 okf_version 不是 {expected_version}")
-        extra_keys = sorted(set(metadata) - {"okf_version"})
-        if extra_keys:
-            issues.append(make_issue(
-                "🔵",
-                f"OKF {expected_version} index frontmatter 含非保留字段: {', '.join(extra_keys)}",
-                "仅保留 okf_version，字段迁移需人工确认",
-                line=1,
-            ))
+        version = metadata.get('okf_version', '0.2')
+        if version not in ('0.2', '0.3'):
+            issues.append(make_issue('🔴', '不支持的 okf_version', '保留原值，人工确认版本', line=1))
         return content, issues, metadata, body
 
     if error and error != "缺少 YAML frontmatter":
@@ -159,12 +157,7 @@ def check_and_fix_frontmatter(filepath, content, kb_dir, schema, apply_fixes=Fal
             "type": inferred_type,
             "title": h1_title(body, filepath),
         }
-        frontmatter = yaml.safe_dump(
-            metadata,
-            allow_unicode=True,
-            sort_keys=False,
-            default_flow_style=False,
-        ).rstrip()
+        frontmatter = "\n".join(f"{key}: {yaml_scalar(value)}" for key, value in metadata.items())
         if apply_fixes:
             content = f"---\n{frontmatter}\n---\n{body}"
         issues.extend([
@@ -202,7 +195,7 @@ def check_and_fix_frontmatter(filepath, content, kb_dir, schema, apply_fixes=Fal
             issues.append(make_issue("🔵", "Frontmatter 缺少推荐字段 description", "建议补充单句摘要", line=1))
         if "tags" not in metadata:
             issues.append(make_issue("🔵", "Frontmatter 缺少推荐字段 tags", "建议补充字符串数组", line=1))
-        elif not isinstance(metadata.get("tags"), list):
+        elif not isinstance(metadata.get("tags"), list) and not (isinstance(metadata.get("tags"), str) and schema.get("_okf_version") == "0.3"):
             issues.append(make_issue("🔵", "Frontmatter 的 tags 不是数组", "改为 YAML 字符串数组", line=1))
 
     return content, issues, metadata, body
@@ -364,6 +357,8 @@ def check_sources(relative_path, metadata, target_index):
     """Sources provide provenance; they are not counted as knowledge backlinks."""
     issues = []
     sources = metadata.get("sources", [])
+    if isinstance(sources, dict):
+        sources = [sources]
     if not isinstance(sources, list):
         return [make_issue("🔴", "sources 必须是数组", "修正 frontmatter", line=1)]
     for source in sources:
@@ -371,7 +366,14 @@ def check_sources(relative_path, metadata, target_index):
         if not isinstance(resource, str) or not resource.strip():
             issues.append(make_issue("🔴", "sources 条目缺少有效 resource", "补充来源路径或 URI", line=1))
             continue
-        result = resolve_standard_link(relative_path, resource, target_index)
+        from wiki_local_sources import resolve_local
+        result = resolve_local(target_index['base'], relative_path, resource)
+        if result is None:
+            result = resolve_standard_link(relative_path, resource, target_index)
+        if result.get('grant_error'):
+            issues.append(make_issue("🔴", f"{result['grant_error']}: {resource}",
+                                     "运行 bind_source.py 查看 --list，核实来源后逐项关联或 --renew", line=1))
+            continue
         if result.get("external"):
             continue
         target = result.get("relative")
@@ -451,6 +453,15 @@ def verification_dates(metadata):
 
 
 def check_freshness(relative_path, metadata, schema, now=None):
+    if schema.get('_okf_version') == '0.3' and is_knowledge_page(relative_path, schema):
+        from okf_semantics import signals
+        state = signals(metadata, now)
+        issues = [make_issue('🔵', error, '核对生命周期元数据，保留历史事件', line=1) for error in state['errors']]
+        if state['status'] not in ('draft', 'stable', 'deprecated'):
+            issues.append(make_issue('🟡', '未知 status 不进入当前知识', '核对状态并保留历史检索', line=1))
+        if state['fresh'] is False and state['status'] != 'deprecated':
+            issues.append(make_issue('🟡', '页面过期或 stale_after 无效', '重新核验来源与生命周期', line=1))
+        return issues
     if not is_knowledge_page(relative_path, schema):
         return []
     if str(metadata.get("status", "stable")).casefold() == "deprecated":
@@ -533,7 +544,12 @@ def add_index_entries(content, missing_pages, metadata_by_path, schema):
         title = metadata.get("title") or Path(relative_path).stem
         description = metadata.get("description") or "待补充摘要"
         target = relative_path[len(wiki_prefix):] if relative_path.startswith(wiki_prefix) else relative_path
-        grouped[section].append(f"- [[{target}|{title}]]：{description}")
+        if schema.get('_okf_version') == '0.3':
+            import urllib.parse
+            link = f"[{title}](/{urllib.parse.quote(target, safe='/')})"
+        else:
+            link = f"[[{target}|{title}]]"
+        grouped[section].append(f"- {link}：{description}")
         issues.append(make_issue("🔴", f"index 缺少条目: {relative_path}", f"补充到 {section}", is_auto=True))
 
     for section, entries in grouped.items():
@@ -622,6 +638,7 @@ def prepare_log(kb_dir, schema):
 
 
 def plan_repairs(kb_dir, schema, markdown_files, target_index, snapshot, index_relative, repair_enabled, strict_sources, all_issues):
+    schema = {**schema, "_okf_version": target_index.get("okf_version", "0.2")}
     documents = snapshot.documents
     text_cache, read_content = snapshot.text, snapshot.read
     scan_errors = target_index["scan_errors"]
@@ -644,7 +661,7 @@ def plan_repairs(kb_dir, schema, markdown_files, target_index, snapshot, index_r
             continue
 
         original = content
-        parsed = snapshot.parse(original)
+        parsed = snapshot.parse(original, relative)
         original_error = parsed[3]
         is_log = relative.startswith(schema["paths"]["logs"] + "/")
         current_raw = latest.get(source_identity(parsed[1], kb_dir))
@@ -659,7 +676,7 @@ def plan_repairs(kb_dir, schema, markdown_files, target_index, snapshot, index_r
             parsed=parsed,
         )
         if content != original:
-            proposed = snapshot.parse(content)
+            proposed = snapshot.parse(content, relative)
             _, proposed_metadata, _, proposed_error = proposed
             if proposed_error or proposed_metadata != metadata:
                 # Anchors/aliases can connect a repaired field to unknown fields.
@@ -678,7 +695,7 @@ def plan_repairs(kb_dir, schema, markdown_files, target_index, snapshot, index_r
         else:
             content, link_issues, resolved_targets = scan_links(relative, content, target_index, schema, apply_fixes=page_writable)
         if content != before_links:
-            parsed = snapshot.parse(content)
+            parsed = snapshot.parse(content, relative)
             if not parsed[3]:
                 metadata = {**parsed[1], **metadata}
         parsed_by_path[relative] = parsed
@@ -755,7 +772,7 @@ def plan_repairs(kb_dir, schema, markdown_files, target_index, snapshot, index_r
         new_index_content, index_issues = add_index_entries(index_content, missing_index_pages, metadata_by_path, schema)
         all_issues.extend((index_relative, issue) for issue in index_issues)
         index_parsed = parsed_by_path.get(index_relative) or snapshot.parse(index_content)
-        index_error = index_parsed[3]
+        index_error = "" if index_parsed[3] == "缺少 YAML frontmatter" else index_parsed[3]
         if index_error:
             for issue in index_issues:
                 issue["is_auto"] = False
@@ -859,7 +876,10 @@ def main():
             prepare_log(kb_dir, schema)
         except (SchemaError, TemplateError, OSError) as exc:
             parser.error(str(exc))
-    target_index = build_target_index(kb_dir, schema)
+    try:
+        target_index = build_target_index(kb_dir, schema)
+    except SchemaError as exc:
+        parser.error(str(exc))
     scan_errors = target_index["scan_errors"]
     report_path = Path(args.report_file).absolute() if args.report_file else None
     if report_path:
@@ -946,6 +966,9 @@ def main():
         written = []
         try:
             plan.apply(kb_dir, written, upgrade_repair=args.upgrade_repair)
+            if snapshot.version == '0.3':
+                from wiki_local_sources import preserve_repaired_grants
+                preserve_repaired_grants(kb_dir, plan)
             create_or_append_log(kb_dir, schema, len(markdown_files), len(all_issues), result.fixed_count, result.severity_counts)
         except (OSError, SchemaError, TemplateError) as exc:
             print(f"lint 事务未完成: {exc}；已写入: {', '.join(written) or '无'}；请检查日志并恢复后重跑", file=sys.stderr)

@@ -1,6 +1,21 @@
 # OKF Frontmatter Profile
 
-本文件定义 LLM Wiki 对 [Open Knowledge Format v0.2](https://github.com/GoogleCloudPlatform/open-knowledge-format/blob/main/SPEC.md) 的本地 profile。
+本文件定义 LLM Wiki 对 [Open Knowledge Format v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md) 的本地 profile。
+
+## 版本选择与 0.3 规则
+
+Skill 0.4.0 与 OKF 格式版本 0.3 独立。新库索引声明 `okf_version: "0.3"`；运行时按每库 `wiki/index.md` 的声明识别；既有索引声明 0.2 或未声明版本时继续使用旧解析，lint 与 `--fix` 不升级版本。未知声明拒绝来源扫描和旧路径回退，不猜测或改写。
+
+- 0.3 使用隔离 YAML 1.2 Core 解析：`010` 为 10，`0o10` 为 8，`1:30`、`Yes`、`on` 与纯日期为字符串；重复键及未知标签拒绝。未知字段、嵌套扩展与未修改标量保留原始文本。
+- 0.3 标准路径统一以 `wiki/` 为包根，`/raw/a.md` 如存在只表示 `wiki/raw/a.md`；无前导 `/` 的路径从当前页目录起算。URI 百分号解码后进行大小写、隐藏路径、越界和符号链接边界校验。普通链接、图片和 `sources[].resource` 共用解析规则，不能借 `/wiki/` 前缀或 `../../raw/a.md` 读取包外原件。
+- 标准 Markdown 链接优先。Wikilink 是本地扩展，0.3 中也不能越出包。旧 0.2 的 `/raw/a.md` 仍表示同级 `raw/a.md`，旧 `/wiki/` 及 Wikilink 规则保持原有含义。
+- 本地原件使用稳定的 `urn:llm-wiki:source:<标识>`，在包外 `.llm-wiki/local-sources.json` 显式关联到受约束的 raw 素材页。标准解析器视 URI 为外部资源，不跟随本地路径；来源图仅复用由可信本地流程为页面当前完整字节建立的关联。外来包仅提供 URI、采集字段或本地路径不产生权限；除 lint 自身安全补齐标题或类型外，页面字节变化或映射丢失时，本地访问关联失效，须按 [升级策略](upgrade-policy.md#本地来源关联) 重新关联，不能把关联当作证据复核。
+- 根索引可包含 `title`、`description`、`license` 和未知扩展；初始化不赋予知识内容 MIT 许可，修复与重建保留原有 frontmatter。代码的 MIT 许可不代表知识内容许可。
+- `tags`、`sources`、`verified` 支持对应单项形式；本地严格 profile 的目录类型、推荐字段及关键小节提示不等于标准消费者拒绝未知类型或字段。
+- 时间字段允许纯日期（UTC 零时）或带时区 RFC3339，不接受无时区日期时间。`generated.at` 是最新实质内容改动时间，不能为格式刷新或编辑时间机械重写。`verified` 每项需要 `by/at`；早于实质改动的事件留作历史，不计入当前 unverified、machine-confirmed、human-reviewed 三档信任。信任不替代独立证据复核。
+- `stale_after` 无效时不能当作新鲜。当前搜索排除 `deprecated` 与未知 status，`--history` 保留历史检索。`superseded_by` 只在废弃页上指向一个替代页面，空值按缺失处理，检查坏链、越界与循环，保留旧页而不自动删除或替换。
+
+以下 0.2 规则只用于旧库；raw 仍属于独立本地 profile。
 
 ## OKF 0.2 基线
 
@@ -50,7 +65,7 @@ synthesis:
 
 `wiki/` 是知识 bundle 根目录，`wiki/index.md` 是 OKF 0.2 的根 index：
 
-- frontmatter 只包含 `okf_version: "0.2"`。
+- frontmatter 声明 `okf_version: "0.2"`；已有标题、许可及扩展保留，不自动删除。
 - index 不要求 `type`、`title`、`description`、`tags` 或时间字段。
 - index 的正文按分区列出内容页，空知识库的分区可以为空。
 
@@ -75,11 +90,11 @@ synthesis:
 
 ## 链接扩展
 
-OKF 0.2 推荐标准 Markdown 链接。LLM Wiki 同时支持 Obsidian Wikilink 作为本地扩展；可移植性优先的内容应使用标准 Markdown 的 bundle-root 绝对路径或相对路径。
+0.3 的包路径规则见上文「版本选择与 0.3 规则」。以下仅适用于旧 0.2 本地库：OKF 推荐标准 Markdown 链接，LLM Wiki 同时支持 Obsidian Wikilink 作为本地扩展；可移植性优先的内容应使用标准 Markdown 的 bundle-root 绝对路径或相对路径。
 
 wiki 内的 `/concepts/example.md` 指向 `wiki/concepts/example.md`。以配置中 raw、assets 或 wiki 根路径开头的绝对链接保留知识库根语义，例如 `/raw/source.md`、`/wiki/concepts/example.md`；其他相对路径以当前文件所在目录解析。正文与 `sources[].resource` 共用此规则，Wikilink 沿用既有规则。
 
-本节是链接解析规则的唯一规范位置：
+本节仅定义旧 0.2 的本地扩展；0.3 使用上文的包边界规则：
 
 - 页面身份使用知识库相对完整路径，不以文件名代替。
 - wiki 内省略根前缀的 Wikilink 以 wiki 为根，例如 `[[concepts/example]]`；raw 内省略前缀的 Wikilink 以知识库为根。显式写出 `raw/`、`raw/assets/`、`wiki/` 或前导 `/` 时，Wikilink 以知识库为根。

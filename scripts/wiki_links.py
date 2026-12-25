@@ -9,12 +9,18 @@ from collections import defaultdict
 from pathlib import Path
 
 from markdown_links import mask_non_prose, unescape_target
-from wiki_config import resolve_within
+from wiki_config import resolve_within, SchemaError
 from wiki_sources import walk_visible_files
 
 
 def build_target_index(kb_dir, schema):
     base = Path(kb_dir).resolve()
+    if (base / schema['paths']['wiki']).is_symlink():
+        raise SchemaError('wiki 包根不得为符号链接')
+    version_cache = {}
+    version = __import__('okf_metadata').bundle_version(base, version_cache)
+    if version not in ('0.2', '0.3'):
+        raise SchemaError('不支持的 okf_version；保留原值，未使用旧版路径回退')
     by_relative = {}
     by_name = defaultdict(list)
     by_stem = defaultdict(list)
@@ -39,6 +45,8 @@ def build_target_index(kb_dir, schema):
 
     return {
         "base": base,
+        "okf_version": version,
+        "content_cache": version_cache,
         "wiki_root": schema["paths"]["wiki"],
         "by_relative": by_relative,
         "by_name": by_name,
@@ -89,6 +97,8 @@ def candidate_paths(target_text, target_index, root_name):
 
 
 def resolve_standard_link(source_relative, target_text, target_index):
+    if target_index.get('okf_version', '0.2') not in ('0.2', '0.3'):
+        return {'relative': None, 'candidates': []}
     raw_target = unescape_target(target_text.strip())
     try:
         parsed = urllib.parse.urlsplit(raw_target)
@@ -96,6 +106,18 @@ def resolve_standard_link(source_relative, target_text, target_index):
         return {"relative": None, "candidates": []}
     if parsed.scheme or raw_target.startswith("//"):
         return {"external": True}
+
+    if target_index.get('okf_version') == '0.3' and source_relative.startswith(target_index['wiki_root'] + '/'):
+        from okf_check import resolve_path
+        try:
+            candidate = resolve_path(target_index['base'] / target_index['wiki_root'],
+                                     target_index['base'] / source_relative, raw_target)
+            if candidate is not None:
+                return {'relative': target_relative(candidate, target_index),
+                        'fragment': urllib.parse.unquote(parsed.fragment)}
+        except (ValueError, OSError, RuntimeError):
+            pass
+        return {'relative': None, 'candidates': []}
 
     path_text = urllib.parse.unquote(parsed.path)
     fragment = urllib.parse.unquote(parsed.fragment)
@@ -123,6 +145,16 @@ def resolve_standard_link(source_relative, target_text, target_index):
 
 
 def resolve_wikilink(source_relative, target_text, target_index, schema):
+    if target_index.get('okf_version', '0.2') not in ('0.2', '0.3'):
+        return {'relative': None, 'candidates': []}
+    if target_index.get('okf_version') == '0.3' and source_relative.startswith(schema['paths']['wiki'] + '/'):
+        base_text, sep, fragment = target_text.partition('#')
+        target = '/' + base_text.lstrip('/') if base_text else ''
+        if target.startswith('/wiki/'):
+            target = target[5:]
+        if target and not target.endswith('.md'):
+            target += '.md'
+        return resolve_standard_link(source_relative, target + ('#' + fragment if sep else ''), target_index)
     base_text, separator, fragment = target_text.partition("#")
     decoded = urllib.parse.unquote(base_text.replace("\\", "").strip())
     wiki_root = schema["paths"]["wiki"]

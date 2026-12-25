@@ -156,6 +156,15 @@ def affected_writes(kb, paths, operation='content-write'):
     from html_markdown import ArticleTextParser
     base = Path(kb).resolve()
     manifest = load_manifest()
+    from okf_metadata import bundle_version
+    version = bundle_version(base)
+    if version not in ('0.2', '0.3'):
+        raise SchemaError('不支持的 okf_version，未使用旧版路径回退')
+    target_index = None
+    if version == '0.3':
+        from wiki_links import build_target_index
+        from wiki_config import load_schema
+        target_index = build_target_index(base, load_schema())
     if not any(operation in step['blocks'] for entry in manifest['versions'].values()
                for step in entry.get('steps', [])):
         return []
@@ -167,8 +176,8 @@ def affected_writes(kb, paths, operation='content-write'):
         seen.add(relative)
         if path.suffix != '.md':
             return False
-        _, meta, body, error = __import__('wiki_metadata').split_frontmatter(path.read_text())
-        html = 'html' in str(meta.get('source_media_type', '')) or str(meta.get('source_snapshot', '')).endswith(('.html', '.htm'))
+        _, meta, body, error = __import__('wiki_metadata').split_frontmatter(path.read_text(), version if relative.startswith('wiki/') else '0.2')
+        html = (version != '0.3' or relative.startswith('raw/')) and ('html' in str(meta.get('source_media_type', '')) or str(meta.get('source_snapshot', '')).endswith(('.html', '.htm')))
         if html:
             try:
                 original = resolve_within(base, meta['source_snapshot'])
@@ -181,13 +190,26 @@ def affected_writes(kb, paths, operation='content-write'):
                     return True
             except (OSError, ValueError, KeyError):
                 return True
-        for source in meta.get('sources', []):
+        sources = meta.get('sources', [])
+        if isinstance(sources, dict) and version == '0.3':
+            sources = [sources]
+        for source in sources if isinstance(sources, list) else []:
             source = source.get('resource', source.get('path', source.get('file', ''))) if isinstance(source, dict) else source
             if isinstance(source, str) and source:
-                target = (path.parent / source).resolve()
-                if not target.is_relative_to(base):
-                    raise SchemaError('来源路径越界')
-                if affected(target.relative_to(base).as_posix(), seen):
-                    return True
+                if version == '0.3' and relative.startswith('wiki/'):
+                    from wiki_local_sources import resolve_local
+                    from wiki_links import resolve_standard_link
+                    result = resolve_local(base, relative, source)
+                    if result is None:
+                        result = resolve_standard_link(relative, source, target_index)
+                    target_relative = result.get('relative')
+                    if target_relative and affected(target_relative, seen):
+                        return True
+                else:
+                    target = (path.parent / source).resolve()
+                    if not target.is_relative_to(base):
+                        raise SchemaError('来源路径越界')
+                    if affected(target.relative_to(base).as_posix(), seen):
+                        return True
         return False
     return [str(p) for p in paths if affected(str(p), set())]
