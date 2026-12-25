@@ -1,6 +1,6 @@
 # LLM Wiki
 
-![Version](https://img.shields.io/badge/version-0.4.0-blue.svg) ![License](https://img.shields.io/badge/license-MIT-green.svg)
+![Version](https://img.shields.io/badge/version-0.5.0-blue.svg) ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
 **简体中文** | [English](README.en.md)
 
@@ -149,7 +149,7 @@ lint 默认返回简短摘要与重点页面。使用 `--details` 查看全部�
 | 修复预览 | `lint --fix --dry-run` | 预览安全修复，不改文件 |
 | 安全修复 | `lint --fix` | 执行能够确定处理的修复 |
 | 清理内容 | `cleanup` | 按获准的确切目标删除内容、清理引用并检查 |
-| 全文搜索 | `search` | 返回命中页面与片段，支持分页 |
+| 全文搜索 | `search` | 按相关性分页，支持旧名查找与只读分类目录 |
 | 影响分析 | `impact` | 只读列出来源变化影响的页面 |
 
 归档和保存是对应工作流的选项；`search`、`impact` 是配套工具能力。具体调用方式由 Agent 根据当前实现确定。
@@ -186,7 +186,7 @@ ingest
          └─ cannot finish   ▶ [Report writes and log incomplete status]
 
 query / explore
-[Question] ▶ [Agent: index and full-text search]
+[Question] ▶ [Agent: targeted search or catalog]
                               │
                               ▼
                 [Read wiki/ and verify raw/]
@@ -197,7 +197,7 @@ query / explore
 
 ingest 根据来源身份与内容变化处理首次保存或版本更新；相同标题不代表同一来源。粘贴文本更新需明确既有来源身份，由 Agent 使用 `--source-id`。同一来源的相同内容已完整处理时返回既有页面，摘要、提炼或更新传播未完成时补完。每次摄入检查核心实体、概念与相关历史摘要，满足建页门槛时当次维护，内容不足时记录候选。只读 `synthesis_wiki.py` 根据摘要状态与日志检查点列出检查批次，支持中断后继续；重复内容不推进周期，不按页面数量考核产出。
 
-来源更新后，Agent 结合依赖记录和全文搜索复核旧页面，区分当前结论、历史状态与冲突。归档分析保留历史正文，依赖变化时提示复核。查询分批阅读知识页，对关键数字、引文和冲突回查原始素材。
+来源更新后，Agent 结合依赖记录和全文搜索复核旧页面，区分当前结论、历史状态与冲突。归档分析保留历史正文，依赖变化时提示复核。明确问题直接搜索，宽泛问题先浏览动态目录。目录与手工说明可分别通过 `--catalog` 和 `--index-notes` 分页查看，详见[查询策略](references/query-policy.md)。查询分批阅读知识页，对关键数字、引文和冲突回查原始素材。
 
 ### 知识库如何保存
 

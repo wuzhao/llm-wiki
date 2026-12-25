@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+
+- Browse filtered page headers with `--catalog` and page through hand-written navigation with `--index-notes`.
+- Rank titles, aliases, headings and descriptive fields above incidental mentions. Use `--all-metadata` for the previous search behavior.
+- Follow exact retired names to current OKF 0.3 pages and report broken replacement chains.
+- Add repeatable bilingual retrieval probes. Existing libraries and evidence reviews require no conversion.
+
 ## 0.4.0
 
 - Default new bundles to OKF 0.3 while preserving declared and undeclared legacy 0.2 workflows.

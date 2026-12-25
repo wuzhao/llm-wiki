@@ -7,8 +7,14 @@ from unittest.mock import patch
 from kb_fixture import ROOT
 from init_wiki import initialize_kb
 from upgrade_check import deep_check
+from wiki_config import skill_version
 from wiki_upgrade import save_receipt, inspect, load_manifest
 from release_checks import installation_data, check_installation, signals, check_release
+
+
+def next_patch():
+    series, patch_number = skill_version().rsplit('.', 1)
+    return f'{series}.{int(patch_number) + 1}'
 
 
 class ReleaseRefinementTests(unittest.TestCase):
@@ -23,10 +29,10 @@ class ReleaseRefinementTests(unittest.TestCase):
 
     def test_compatible_version_needs_no_migration(self):
         skill = self.root / 'SKILL.md'
-        skill.write_text(skill.read_text().replace('version: 0.4.0', 'version: 0.4.1'))
+        skill.write_text(skill.read_text().replace(f'version: {skill_version()}', f'version: {next_patch()}'))
         self.refresh()
         check_installation(self.root)
-        self.assertNotIn('0.4.1', load_manifest(self.root)['versions'])
+        self.assertNotIn(next_patch(), load_manifest(self.root)['versions'])
         self.assertFalse(check_release(self.root))
 
     def test_missing_installation_and_missing_entry(self):
@@ -83,9 +89,9 @@ class ReleaseRefinementTests(unittest.TestCase):
         self.assertFalse(pending)
         self.assertTrue(all(not row['applicable'] for row in result.values()))
         skill = self.root / 'SKILL.md'
-        skill.write_text(skill.read_text().replace('version: 0.4.0', 'version: 0.4.1'))
+        skill.write_text(skill.read_text().replace(f'version: {skill_version()}', f'version: {next_patch()}'))
         self.refresh()
-        with patch('wiki_upgrade.ROOT', self.root), patch('wiki_upgrade.skill_version', return_value='0.4.1'):
+        with patch('wiki_upgrade.ROOT', self.root), patch('wiki_upgrade.skill_version', return_value=next_patch()):
             self.assertFalse(inspect(kb)['pending'])
             result, pending = deep_check(kb)
         self.assertFalse(pending)

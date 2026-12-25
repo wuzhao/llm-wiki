@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from kb_fixture import ROOT, snapshot
 from init_wiki import initialize_kb
+from wiki_config import skill_version
 from wiki_upgrade import inspect, guard, system_path, save_receipt
 from decisions import append_decision, read_decisions
 from upgrade_check import deep_check
@@ -20,7 +21,7 @@ class UpgradeTests(unittest.TestCase):
 
     def test_initialization_and_readonly(self):
         before = snapshot(self.kb)
-        self.assertEqual(inspect(self.kb)['baseline'], '0.4.0')
+        self.assertEqual(inspect(self.kb)['baseline'], skill_version())
         guard(self.kb)
         deep_check(self.kb)
         self.assertEqual(before, snapshot(self.kb))
@@ -30,7 +31,7 @@ class UpgradeTests(unittest.TestCase):
         before = snapshot(self.kb)
         self.assertEqual(inspect(self.kb)['baseline'], 'unknown')
         other = initialize_kb(self.base / 'other')
-        self.assertEqual(inspect(other)['baseline'], '0.4.0')
+        self.assertEqual(inspect(other)['baseline'], skill_version())
         self.assertEqual(before, snapshot(self.kb))
 
     def test_partial_receipt_idempotency(self):
@@ -41,12 +42,13 @@ class UpgradeTests(unittest.TestCase):
         save_receipt(self.kb, {'one': {'status': 'verified'}}, ['review-reuse'])
         self.assertEqual(before, snapshot(self.kb))
         save_receipt(self.kb, {'one': {'status': 'verified'}}, [])
-        self.assertEqual(inspect(self.kb)['baseline'], '0.4.0')
+        self.assertEqual(inspect(self.kb)['baseline'], skill_version())
 
     def test_rollback_blocks_write_but_reads_work(self):
         path = system_path(self.kb, 'upgrade-state.json')
         data = json.loads(path.read_text())
-        data['completed_version'] = '0.4.1'
+        series, patch_number = skill_version().rsplit('.', 1)
+        data['completed_version'] = f'{series}.{int(patch_number) + 1}'
         path.write_text(json.dumps(data))
         guard(self.kb)
         with self.assertRaises(ValueError):
@@ -163,7 +165,7 @@ class UpgradeTests(unittest.TestCase):
         results, pending = deep_check(self.kb)
         self.assertFalse(pending)
         save_receipt(self.kb, results, pending)
-        self.assertEqual(inspect(self.kb)['baseline'], '0.4.0')
+        self.assertEqual(inspect(self.kb)['baseline'], skill_version())
         before = snapshot(self.kb)
         results2, pending2 = deep_check(self.kb)
         # Applicability is recomputed; writing identical verified facts remains safe.

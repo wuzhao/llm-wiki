@@ -2,13 +2,13 @@
 name: llm-wiki
 description: 管理由 raw/（含 raw/assets/ 附件）与 wiki/ 组成的本地 Markdown 知识库，用于初始化、素材摄入与更新、基于库内证据的查询、知识探索和健康维护。
 metadata:
-  version: 0.4.0
+  version: 0.5.0
   compatibility: macOS / Linux
 ---
 
 # LLM Wiki
 
-采用「编译优先，按需检索」：把用户素材编译为有来源的知识页，再以全文搜索和分批阅读回答问题。确定性操作使用 `scripts/`，语义判断由 Agent 阅读证据完成。
+采用「编译优先，按需检索」：把用户素材编译为有来源的知识页，明确问题直接检索，宽泛问题先浏览动态目录与主题聚合，再分批阅读。未命中或存在歧义时检查原索引手写说明和别名。确定性操作使用 `scripts/`，语义判断由 Agent 阅读证据完成。
 
 ## 按任务读取
 

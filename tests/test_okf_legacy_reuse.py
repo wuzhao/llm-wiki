@@ -22,7 +22,7 @@ class LegacyReuseTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result.stdout
 
-    def exercise(self, reference, candidate):
+    def exercise(self, reference, candidate, version=None):
         with tempfile.TemporaryDirectory() as directory:
             temp = Path(directory)
             old = temp / 'old'
@@ -32,12 +32,20 @@ class LegacyReuseTests(unittest.TestCase):
                 tar.extractall(old, filter='data')
             kb = temp / 'kb'
             self.command(old, 'init_wiki.py', kb)
+            if version == '0.2':
+                index = kb / 'wiki/index.md'
+                index.write_text(index.read_text().replace('"0.3"', '"0.2"'))
             raw = kb / 'raw/a.md'
             raw.write_text(page('source-material', '原文', 'one person succeeded'))
             summary = kb / 'wiki/summaries/a.md'
+            resource = '../../raw/a.md'
+            if version == '0.3':
+                resource = self.command(old, 'bind_source.py', kb, 'raw/a.md', '--show-uri').strip()
             summary.write_text(page('source-summary', '摘要',
                 '## 摘要\n\n只有一人成功。\n\n## 关键要点\n\n成功者数量需要核对。',
-                sources=[{'id': 'a', 'resource': '../../raw/a.md'}]))
+                sources=[{'id': 'a', 'resource': resource}]))
+            if version == '0.3':
+                self.command(old, 'bind_source.py', kb, 'wiki/summaries/a.md', 'raw/a.md')
             reviews = temp / 'reviews.json'
             self.command(old, 'lint_wiki.py', kb, '--review-template', str(reviews))
             data = json.loads(reviews.read_text())
@@ -48,6 +56,18 @@ class LegacyReuseTests(unittest.TestCase):
                               evidence=[{'path': 'raw/a.md', 'quote': 'one person succeeded'}])
             reviews.write_text(json.dumps(data, ensure_ascii=False))
             self.assertIn('已有有效复核记录', self.command(old, 'lint_wiki.py', kb, '--review-file', str(reviews)))
+            if version:
+                self.assertEqual(checker_fingerprint(old / 'scripts'), checker_fingerprint())
+                self.command(old, 'lint_wiki.py', kb, '--review-file', str(reviews), '--save-reviews')
+                original = snapshot(temp)
+                for args in [('人数',), ('--catalog',), ('--index-notes',)]:
+                    self.command(candidate, 'search_wiki.py', kb, *args)
+                diagnostics = json.loads(self.command(candidate, 'upgrade_check.py', kb, '--deep'))
+                self.assertFalse(diagnostics['pending'])
+                live = diagnostics['live_review']
+                self.assertEqual(live['stale_or_out_of_scope'], 0)
+                self.assertEqual([d['status'] for d in live['diagnoses']], ['reused'] * len(data['records']))
+                self.assertEqual(snapshot(temp), original)
             before = snapshot(kb)
             output = self.command(candidate, 'lint_wiki.py', kb, '--review-file', str(reviews))
             self.assertIn('已有有效复核记录', output)
@@ -55,10 +75,19 @@ class LegacyReuseTests(unittest.TestCase):
             self.assertEqual(before, snapshot(kb))
             raw.write_text(page('source-material', '原文', 'two people succeeded'))
             self.assertIn('未复用', self.command(candidate, 'lint_wiki.py', kb, '--review-file', str(reviews)))
+            if version:
+                live = json.loads(self.command(candidate, 'upgrade_check.py', kb, '--deep'))['live_review']
+                self.assertEqual(live['stale_or_out_of_scope'], len(data['records']))
+                return
             raw.write_bytes(before['raw/a.md'])
             (kb / 'wiki/index.md').write_text((kb / 'wiki/index.md').read_text().replace('"0.2"', '"0.3"'))
             self.assertIn('未复用', self.command(candidate, 'lint_wiki.py', kb, '--review-file', str(reviews)))
             return {record['rules'] for record in data['records']}
+
+    def test_search_upgrade_reuses_040_reviews_in_both_formats(self):
+        for version in ('0.2', '0.3'):
+            with self.subTest(version=version):
+                self.exercise('4a28f73', ROOT, version)
 
     def test_real_034_and_033(self):
         for reference in ('3dc082a', 'b25e9ee'):

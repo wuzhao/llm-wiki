@@ -1,6 +1,6 @@
 # LLM Wiki
 
-![Version](https://img.shields.io/badge/version-0.4.0-blue.svg) ![License](https://img.shields.io/badge/license-MIT-green.svg)
+![Version](https://img.shields.io/badge/version-0.5.0-blue.svg) ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
 [简体中文](README.md) | **English**
 
@@ -149,7 +149,7 @@ Ask the agent about any of these workflows, modes, or tools:
 | Preview repairs | `lint --fix --dry-run` | Preview deterministic repairs without changing files |
 | Apply safe repairs | `lint --fix` | Apply the supported deterministic fixes |
 | Clean up | `cleanup` | Remove authorized targets, clean up references, and check the result |
-| Search | `search` | Return matching pages and snippets with pagination |
+| Search | `search` | Rank matching pages, follow retired names and browse the read-only catalog |
 | Analyze source impact | `impact` | List affected pages without changing files |
 
 Archiving and saving are workflow options; `search` and `impact` are supporting tool capabilities. The agent maps these names to the current implementation.
@@ -187,7 +187,7 @@ ingest
          └─ cannot finish   ▶ [Report writes and log incomplete status]
 
 query / explore
-[Question] ▶ [Agent: index and full-text search]
+[Question] ▶ [Agent: targeted search or catalog]
                               │
                               ▼
                 [Read wiki/ and verify raw/]
@@ -198,7 +198,7 @@ query / explore
 
 Ingest uses source identity and actual changes to choose initial capture or a version update; matching titles do not establish identity. Pasted-text revisions need an existing source identity, supplied by the agent through `--source-id`. An unchanged source that was fully processed returns its existing pages. If summary compilation, topic checks, or propagation of a prior update were unfinished, the agent completes that work. Every ingestion checks core entities, concepts, and related older summaries. Sufficient evidence leads to a page update or creation; deferred topics remain recorded in summary metadata. The read-only `synthesis_wiki.py` tool returns batch details and resumes progress from summaries and incremental log checkpoints; unchanged, unrelated summaries are not reread just because an interval is reached. Duplicate source content does not advance the interval.
 
-For source revisions, the agent combines dependency records with full-text search to review affected claims. Current findings, history, and unresolved conflicts remain distinct. Archived analyses retain their historical text and are flagged for review when dependencies change. Queries read candidate pages in batches and trace important numbers, quotations, and conflicts back to raw sources.
+For source revisions, the agent combines dependency records with full-text search to review affected claims. Current findings, history, and unresolved conflicts remain distinct. Archived analyses retain their historical text and are flagged for review when dependencies change. Use direct search for specific terms and `--catalog` for broad questions. Check handwritten entries with `--index-notes`. See the [query policy](references/query-policy.md). Queries read candidate pages in batches and trace important numbers, quotations, and conflicts back to raw sources.
 
 ### Storage and provenance
 
