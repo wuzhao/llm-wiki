@@ -2,6 +2,7 @@
 import datetime
 import errno
 import os
+import shutil
 import sys
 from contextlib import contextmanager
 from pathlib import Path
@@ -12,6 +13,21 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import yaml
 
 from init_wiki import initialize_kb as initialize_current_kb
+
+
+def skill_python(skill):
+    """Only archived CLIs need a newer interpreter for their original f-strings."""
+    if skill == ROOT:
+        return sys.executable
+    legacy = os.environ.get('LLM_WIKI_LEGACY_PYTHON')
+    if legacy:
+        return legacy
+    if sys.version_info >= (3, 12):
+        return sys.executable
+    python = shutil.which('python3.13')
+    if python:
+        return python
+    raise RuntimeError('Set LLM_WIKI_LEGACY_PYTHON to a Python 3.13 executable with PyYAML installed')
 
 
 def initialize_kb(directory):

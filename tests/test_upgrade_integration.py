@@ -9,14 +9,14 @@ import tarfile
 import tempfile
 import unittest
 
-from kb_fixture import ROOT, initialize_kb, page, snapshot, markdown
+from kb_fixture import ROOT, skill_python, initialize_kb, page, snapshot, markdown
 from wiki_metadata import split_frontmatter, body_sha256
 from synthesis_wiki import review_fingerprint
 
 
 class UpgradeIntegrationTests(unittest.TestCase):
     def command(self, skill, script, kb, *args):
-        result = subprocess.run([sys.executable, str(skill / 'scripts' / script), str(kb), *args],
+        result = subprocess.run([skill_python(skill), str(skill / 'scripts' / script), str(kb), *args],
                                 capture_output=True, text=True, env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result.stdout

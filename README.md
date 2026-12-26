@@ -1,6 +1,6 @@
 # LLM Wiki
 
-![Version](https://img.shields.io/badge/version-0.5.0-blue.svg) ![License](https://img.shields.io/badge/license-MIT-green.svg)
+![Version](https://img.shields.io/badge/version-0.5.1-blue.svg) ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
 **简体中文** | [English](README.en.md)
 

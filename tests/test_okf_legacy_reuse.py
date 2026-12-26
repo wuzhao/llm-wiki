@@ -3,20 +3,18 @@ import io
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
-import sys
 import tarfile
 import tempfile
 import unittest
 
-from kb_fixture import ROOT, page, snapshot
+from kb_fixture import ROOT, skill_python, page, snapshot
 from wiki_rule_fingerprint import checker_fingerprint
 
 
 class LegacyReuseTests(unittest.TestCase):
     def command(self, root, script, kb, *args):
-        result = subprocess.run([sys.executable, str(root / 'scripts' / script), str(kb), *args],
+        result = subprocess.run([skill_python(root), str(root / 'scripts' / script), str(kb), *args],
                                 text=True, capture_output=True,
                                 env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -84,10 +82,11 @@ class LegacyReuseTests(unittest.TestCase):
             self.assertIn('未复用', self.command(candidate, 'lint_wiki.py', kb, '--review-file', str(reviews)))
             return {record['rules'] for record in data['records']}
 
-    def test_search_upgrade_reuses_040_reviews_in_both_formats(self):
-        for version in ('0.2', '0.3'):
-            with self.subTest(version=version):
-                self.exercise('4a28f73', ROOT, version)
+    def test_search_upgrade_reuses_reviews_in_both_formats(self):
+        for reference in ('4a28f73', '61ea124'):
+            for version in ('0.2', '0.3'):
+                with self.subTest(reference=reference, version=version):
+                    self.exercise(reference, ROOT, version)
 
     def test_real_034_and_033(self):
         for reference in ('3dc082a', 'b25e9ee'):

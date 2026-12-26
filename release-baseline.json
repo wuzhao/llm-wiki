@@ -1,14 +1,14 @@
 {
   "format": 1,
-  "reviewed_version": "0.4.0",
+  "reviewed_version": "0.5.1",
   "historical_reference": "b25e9ee",
   "signals": {
     "evidence": "468e079e8cc5d7f053d24f79a4a2e09c1f90a05685596a62e00ec180e5bce951",
     "compatibility": "cb28725df0e00121b712a0123e4012e74e231f4045dc868f6c949ef23479862e",
-    "schema": "c2245f64ff05fb2e6a3f987b34abd57c84c1dc4c313203caf618c05fa67935c8",
-    "review-format": "07ed50f365f4ea8c8949723a0d3525820ffe5162661bb3fcd22886e70bfaf104",
-    "upgrade-format": "7930fbd96341b4d213cba9e3ac1bb2ba28c0ff3dc55d8d6a8a8d38059898e6af",
-    "html": "4ed6587a0f0d35973aca46bc20fa50fceca03a2379363854753687d97fbeee76"
+    "schema": "5fd334875cb8f1c68a6d6b2f142d28518048861b6d28fbc3488e48523f1999f3",
+    "review-format": "5cf3507943978a7740e302fead46689da32ea9f463287cf47795767e09028a20",
+    "upgrade-format": "7fca878054b65f0fdde458a84b7ecf2efcd28da7c20f48d0a27225a1669aca37",
+    "html": "f00759950e5481f0c8178cde15bb8ee37cb63ed9c322a71212ed0ae92f49e0a9"
   },
   "compatibility": {
     "evidence": {
@@ -31,8 +31,8 @@
       ]
     },
     "schema": {
-      "from": "c2245f64ff05fb2e6a3f987b34abd57c84c1dc4c313203caf618c05fa67935c8",
-      "to": "09ee416fc91ce03db32d61ca6df82fd0e69152641d84530b57e638eadb4e33aa",
+      "from": "5fd334875cb8f1c68a6d6b2f142d28518048861b6d28fbc3488e48523f1999f3",
+      "to": "beba7d1e09b751f44fbf7fed87716f326291143780310b584f1d317e7a36b152",
       "contract": "compatible-with-live-validation",
       "tests": [
         "tests/test_okf_runtime.py",
@@ -41,8 +41,8 @@
       ]
     },
     "upgrade-format": {
-      "from": "7930fbd96341b4d213cba9e3ac1bb2ba28c0ff3dc55d8d6a8a8d38059898e6af",
-      "to": "85ec7c6b39fedb669b6633ea561d8ab84d70f1dd62e17dadfbcc40bcb51707c6",
+      "from": "7fca878054b65f0fdde458a84b7ecf2efcd28da7c20f48d0a27225a1669aca37",
+      "to": "baba7bc36ea4099b96fb5422075636d05e0a9ced8697d1d4c2581259a713341a",
       "contract": "compatible-with-live-validation",
       "tests": [
         "tests/test_okf_runtime.py",

@@ -943,7 +943,7 @@ def main():
         if not completed or any(r["id"] not in validated for r in completed):
             parser.error("记录未找到、已失效或未完成复核，未保存；先检查原因与工作量")
         try:
-            print(f"已合并复核记录: {save_store(kb_dir, review_data["records"], [])}")
+            print(f"已合并复核记录: {save_store(kb_dir, review_data['records'], [])}")
         except (OSError, ValueError) as exc:
             parser.error(str(exc))
     result = build_report(all_issues, len(markdown_files), write_enabled, args.dry_run,

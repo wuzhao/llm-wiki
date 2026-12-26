@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1
+
+- Restore Python 3.10 and 3.11 parsing of the review-saving CLI.
+- Normalize release checks across Python versions while preserving evidence fingerprints.
+- Run the full CI matrix with Git history and use Python 3.13 for archived tools.
+
 ## 0.5.0
 
 - Browse filtered page headers with `--catalog` and page through hand-written navigation with `--index-notes`.

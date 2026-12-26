@@ -2,7 +2,7 @@
 import ast
 import hashlib
 import json
-from pathlib import Path
+from wiki_rule_fingerprint import canonical_ast, checker_fingerprint
 
 
 def sha(data):
@@ -32,10 +32,6 @@ def check_installation(root):
 def signals(root):
     # AST ignores presentation comments; formats and HTML logic remain independent.
     groups = {
-        'evidence': ['scripts/wiki_evidence.py', 'scripts/wiki_fragments.py',
-                     'scripts/wiki_numbers.py', 'scripts/wiki_provenance.py',
-                     'scripts/wiki_reviews.py', 'scripts/wiki_review_policy.py',
-                     'scripts/wiki_sources.py', 'scripts/wiki_rule_fingerprint.py'],
         'compatibility': ['references/review-compatibility.json'],
         'schema': ['references/schema.json', 'scripts/wiki_config.py'],
         'review-format': ['scripts/wiki_review_store.py'],
@@ -46,9 +42,8 @@ def signals(root):
         values = {}
         for p in paths:
             text = (root / p).read_text()
-            values[p] = ast.dump(ast.parse(text), include_attributes=False) if p.endswith('.py') else json.loads(text)
+            values[p] = canonical_ast(ast.parse(text, filename=p)) if p.endswith('.py') else json.loads(text)
         result[name] = sha(json.dumps(values, sort_keys=True).encode())
-    from wiki_rule_fingerprint import checker_fingerprint
     result['evidence'] = checker_fingerprint(root / 'scripts')
     return result
 
