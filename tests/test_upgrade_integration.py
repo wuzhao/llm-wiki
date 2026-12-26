@@ -1,15 +1,13 @@
 """Real old-install review reuse and staged local compilation regression."""
-import io
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
-import tarfile
 import tempfile
 import unittest
 
-from kb_fixture import ROOT, skill_python, initialize_kb, page, snapshot, markdown
+from kb_fixture import ROOT, extract_legacy_skill, skill_python, initialize_kb, page, snapshot, markdown
 from wiki_metadata import split_frontmatter, body_sha256
 from synthesis_wiki import review_fingerprint
 
@@ -25,10 +23,7 @@ class UpgradeIntegrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             temp = Path(temp)
             old = temp / 'old-skill'
-            old.mkdir()
-            archive = subprocess.check_output(['git', 'archive', '--format=tar', 'b25e9ee'], cwd=ROOT)
-            with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-                tar.extractall(old, filter='data')
+            extract_legacy_skill('b25e9ee', old)
             self.assertIn('version: 0.3.3', (old / 'SKILL.md').read_text())
             kb = initialize_kb(temp / 'kb')
             (kb / '.llm-wiki/upgrade-state.json').unlink()

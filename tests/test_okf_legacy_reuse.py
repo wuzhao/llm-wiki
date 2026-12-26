@@ -1,14 +1,12 @@
 """Generate actual nonempty old-version records, then validate exact compatibility."""
-import io
 import json
 import os
 from pathlib import Path
 import subprocess
-import tarfile
 import tempfile
 import unittest
 
-from kb_fixture import ROOT, skill_python, page, snapshot
+from kb_fixture import ROOT, extract_legacy_skill, skill_python, page, snapshot
 from wiki_rule_fingerprint import checker_fingerprint
 
 
@@ -24,10 +22,7 @@ class LegacyReuseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             temp = Path(directory)
             old = temp / 'old'
-            old.mkdir()
-            archive = subprocess.check_output(['git', 'archive', '--format=tar', reference], cwd=ROOT)
-            with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-                tar.extractall(old, filter='data')
+            extract_legacy_skill(reference, old)
             kb = temp / 'kb'
             self.command(old, 'init_wiki.py', kb)
             if version == '0.2':

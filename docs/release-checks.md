@@ -23,7 +23,7 @@ release-baseline.json 是独立已审核基准，不能由安装生成命令更�
 
 在完整 Git 克隆中运行测试。GitHub Actions 在 Ubuntu 与 macOS 上分别运行 Python 3.10、3.13，单个环境失败时其余任务继续。历史回归通过 `git archive` 读取旧提交，检出深度设为 `fetch-depth: 0`。浅克隆可先用 `git fetch --unshallow` 补齐历史。
 
-历史版本的复核保存命令含 Python 3.10 无法解析的嵌套引号。CI 只用 Python 3.13 运行归档的旧脚本，当前版本的检查、测试、复核读取与失效判断均使用矩阵指定的解释器。本地复现时为两个解释器分别安装 `requirements.txt`，并将 `LLM_WIKI_LEGACY_PYTHON` 指向已安装 PyYAML 的 Python 3.13。该变量仅用于开发测试，用户运行 Skill 无需安装第二个解释器。
+历史版本的复核保存命令含 Python 3.10 无法解析的嵌套引号。CI 用 Python 3.13 解包并运行历史脚本，避免依赖早期 Python 3.10 缺少的解包参数。解包保留 `--filter data`，失败时直接报错。当前版本的检查、测试、复核读取与失效判断均使用矩阵指定的解释器。本地复现时为两个解释器分别安装 `requirements.txt`，并将 `LLM_WIKI_LEGACY_PYTHON` 指向已安装 PyYAML 的 Python 3.13。该变量仅用于开发测试，用户运行 Skill 无需安装第二个解释器。
 
 ```bash
 export LLM_WIKI_LEGACY_PYTHON="/path/to/python3.13"

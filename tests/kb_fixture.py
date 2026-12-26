@@ -3,7 +3,9 @@ import datetime
 import errno
 import os
 import shutil
+import subprocess
 import sys
+import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
@@ -16,7 +18,7 @@ from init_wiki import initialize_kb as initialize_current_kb
 
 
 def skill_python(skill):
-    """Only archived CLIs need a newer interpreter for their original f-strings."""
+    """Use the legacy interpreter for unpacking and running archived releases."""
     if skill == ROOT:
         return sys.executable
     legacy = os.environ.get('LLM_WIKI_LEGACY_PYTHON')
@@ -28,6 +30,17 @@ def skill_python(skill):
     if python:
         return python
     raise RuntimeError('Set LLM_WIKI_LEGACY_PYTHON to a Python 3.13 executable with PyYAML installed')
+
+
+def extract_legacy_skill(reference, destination):
+    """Keep the data filter even when the test runner predates Python 3.10.12."""
+    destination.mkdir()
+    with tempfile.TemporaryDirectory() as directory:
+        archive = Path(directory) / 'skill.tar'
+        subprocess.run(['git', 'archive', '--format=tar', '-o', archive, reference],
+                       cwd=ROOT, check=True)
+        subprocess.run([skill_python(destination), '-I', '-m', 'tarfile',
+                        '--filter', 'data', '-e', archive, destination], check=True)
 
 
 def initialize_kb(directory):
