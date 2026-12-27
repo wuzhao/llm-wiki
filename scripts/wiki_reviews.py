@@ -162,11 +162,15 @@ def annotate_reviews(all_issues, snapshot, records, rules_fingerprint):
     def parsed_dependency(path, text):
         key = (version, text) if version == '0.3' and path.startswith('wiki/') else text
         return cache.get(key) or (snapshot.parse(text, path) if hasattr(snapshot, 'version') else snapshot.parse(text))
-    hashes = {path: dependency_fingerprint(text, parsed_dependency(path, text),
-                                           modern=version == '0.3' and path.startswith('wiki/'))
-              for path, text in snapshot.originals.items()}
+    hashes = {}
+    needed = {dependency for path, finding in all_issues if finding.get('details')
+              for dependency in finding.get('review_dependencies', []) + finding.get('sources', []) + [path]}
+    for path in needed & snapshot.originals.keys():
+        text = snapshot.originals[path]
+        hashes[path] = dependency_fingerprint(text, parsed_dependency(path, text),
+                    modern=version == '0.3' and path.startswith('wiki/'))
     metadata_cache = {}
-    compatible_rules = compatible_review_rules(rules_fingerprint) if version == '0.2' else []
+    compatible_rules = compatible_review_rules(rules_fingerprint)
     legacy_rules = legacy_review_rules()
     for path, finding in all_issues:
         options = []

@@ -126,6 +126,41 @@ def resolve_local(kb, page, uri):
     return {'relative': None, 'grant_error': error}
 
 
+class LocalSourceResolver:
+    """One mapping read and validation per explicitly bounded read-only scan."""
+    def __init__(self, kb):
+        self.kb = kb
+        self.mapping = None
+        self.error = None
+        self.loaded = False
+        self.results = {}
+
+    def resolve(self, page, uri):
+        if not uri.startswith(PREFIX):
+            return None
+        key = (page, uri)
+        if key not in self.results:
+            try:
+                if not self.loaded:
+                    self.loaded = True
+                    try:
+                        self.mapping = load_map(self.kb)
+                    except (ValueError, OSError) as exc:
+                        self.error = str(exc)
+                if self.error is not None:
+                    result = {'relative': None, 'grant_error': self.error}
+                else:
+                    page = canonical(page, 'wiki')
+                    grant = self.mapping.get(page, {}).get('sources', {}).get(uri)
+                    error = grant_error(self.kb, page, uri, grant)
+                    result = ({'relative': None, 'grant_error': error} if error else
+                              {'relative': grant['raw'], 'fragment': ''})
+            except (ValueError, OSError) as exc:
+                result = {'relative': None, 'grant_error': str(exc)}
+            self.results[key] = result
+        return dict(self.results[key])
+
+
 def list_grants(kb, page=None):
     selected = canonical(page, 'wiki') if page else None
     rows = []

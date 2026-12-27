@@ -9,7 +9,7 @@ from markdown_links import standard_link_occurrences, mask_non_prose
 from okf_metadata import bundle_version, split_frontmatter
 
 
-def resolve_path(bundle_root, page, value):
+def resolve_path(bundle_root, page, value, *, directory_entries=None):
     """Standard path fields share bundle containment and exact entry spelling."""
     if Path(bundle_root).is_symlink():
         raise ValueError('bundle root is a symlink')
@@ -35,8 +35,20 @@ def resolve_path(bundle_root, page, value):
     for part in parts:
         if part.startswith('.'):
             raise ValueError('hidden path is outside bundle')
-        if current.exists() and part not in {entry.name for entry in current.iterdir()}:
-            raise ValueError('missing target or case mismatch')
+        if current.exists():
+            if directory_entries is None:
+                entries = {entry.name for entry in current.iterdir()}
+            else:
+                if current not in directory_entries:
+                    try:
+                        directory_entries[current] = {entry.name for entry in current.iterdir()}
+                    except OSError as exc:
+                        directory_entries[current] = exc
+                entries = directory_entries[current]
+                if isinstance(entries, OSError):
+                    raise entries
+            if part not in entries:
+                raise ValueError('missing target or case mismatch')
         current /= part
         if not current.resolve().is_relative_to(root):
             raise ValueError('symlink escapes bundle')

@@ -43,7 +43,11 @@ def build_target_index(kb_dir, schema):
             by_name[resolved.name.casefold()].append(relative)
             by_stem[resolved.stem.casefold()].append(relative)
 
+    from wiki_local_sources import LocalSourceResolver
     return {
+        "local_sources": LocalSourceResolver(base),
+        "directory_entries": {},
+        "path_cache": {},
         "base": base,
         "okf_version": version,
         "content_cache": version_cache,
@@ -97,6 +101,14 @@ def candidate_paths(target_text, target_index, root_name):
 
 
 def resolve_standard_link(source_relative, target_text, target_index):
+    cache = target_index.setdefault('path_cache', {})
+    key = (source_relative, target_text)
+    if key not in cache:
+        cache[key] = _resolve_standard_link(source_relative, target_text, target_index)
+    return dict(cache[key])
+
+
+def _resolve_standard_link(source_relative, target_text, target_index):
     if target_index.get('okf_version', '0.2') not in ('0.2', '0.3'):
         return {'relative': None, 'candidates': []}
     raw_target = unescape_target(target_text.strip())
@@ -111,13 +123,25 @@ def resolve_standard_link(source_relative, target_text, target_index):
         from okf_check import resolve_path
         try:
             candidate = resolve_path(target_index['base'] / target_index['wiki_root'],
-                                     target_index['base'] / source_relative, raw_target)
+                                     target_index['base'] / source_relative, raw_target,
+                                     directory_entries=target_index['directory_entries'])
             if candidate is not None:
                 return {'relative': target_relative(candidate, target_index),
                         'fragment': urllib.parse.unquote(parsed.fragment)}
         except (ValueError, OSError, RuntimeError):
             pass
-        return {'relative': None, 'candidates': []}
+        path_text = urllib.parse.unquote(parsed.path)
+        candidates = candidate_paths(path_text, target_index, target_index['wiki_root'])
+        # Only an omitted directory is eligible for automatic navigation repair.
+        safe = (path_text == parsed.path and bool(path_text)
+                and '/' not in path_text and '\\' not in path_text
+                and not path_text.startswith('.') and '\x00' not in path_text)
+        candidates = [p for p in candidates if p.startswith(target_index['wiki_root'] + '/')]
+        if len(candidates) == 1:
+            name = Path(candidates[0]).name if Path(path_text).suffix else Path(candidates[0]).stem
+            safe = safe and path_text == name
+        return {'relative': None, 'candidates': candidates,
+                'fragment': urllib.parse.unquote(parsed.fragment), 'safe_repair': safe}
 
     path_text = urllib.parse.unquote(parsed.path)
     fragment = urllib.parse.unquote(parsed.fragment)
@@ -154,7 +178,16 @@ def resolve_wikilink(source_relative, target_text, target_index, schema):
             target = target[5:]
         if target and not target.endswith('.md'):
             target += '.md'
-        return resolve_standard_link(source_relative, target + ('#' + fragment if sep else ''), target_index)
+        result = resolve_standard_link(source_relative, target + ('#' + fragment if sep else ''), target_index)
+        decoded = urllib.parse.unquote(base_text)
+        result['safe_repair'] = (decoded == base_text and bool(decoded)
+                                 and '/' not in decoded and '\\' not in decoded
+                                 and not decoded.startswith('.') and '\x00' not in decoded)
+        if len(result.get('candidates', [])) == 1:
+            candidate = Path(result['candidates'][0])
+            expected = candidate.name if decoded.endswith('.md') else candidate.stem
+            result['safe_repair'] = result['safe_repair'] and decoded == expected
+        return result
     base_text, separator, fragment = target_text.partition("#")
     decoded = urllib.parse.unquote(base_text.replace("\\", "").strip())
     wiki_root = schema["paths"]["wiki"]

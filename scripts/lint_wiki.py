@@ -291,16 +291,45 @@ def format_standard_target(source_relative, target_relative, fragment):
     return encoded
 
 
+def parsed_navigation(content, target_index):
+    """Reuse exact-text syntax parsing within this inventory, including index."""
+    cache = target_index.setdefault('navigation_cache', {})
+    if content not in cache:
+        prose = mask_non_prose(content)
+        spans = [(position, start, end, False) for position, start, end in standard_link_occurrences(prose)]
+        spans += [(start, start, end, True) for start, end in wikilink_spans(prose)]
+        cache[content] = (prose, sorted(set(spans)))
+    return cache[content]
+
+
+def footnote_definition_lines(prose):
+    """Protect indented and lazy continuation lines; blank lines can separate parts."""
+    protected = set()
+    active, blank = False, False
+    for number, text in enumerate(prose.splitlines(), 1):
+        if re.match(r'^[ \t]*\[\^[^]\n]+\]:', text):
+            active, blank = True, False
+        elif active:
+            if not text.strip():
+                blank = True
+            elif text[:1].isspace() or not blank:
+                blank = False
+            else:
+                active = False
+        if active:
+            protected.add(number)
+    return protected
+
+
 def scan_links(source_relative, content, target_index, schema, apply_fixes=False):
     raw_readonly = source_relative.startswith(schema["paths"]["raw"] + "/")
     apply_fixes = apply_fixes and not raw_readonly
     issues = []
     resolved_targets = set()
     replacements = []
-    masked = mask_non_prose(content)
-    spans = [(start, end, False) for start, end in standard_link_spans(masked)]
-    spans += [(start, end, True) for start, end in wikilink_spans(masked)]
-    for start, end, is_wiki in sorted(set(spans)):
+    prose, spans = parsed_navigation(content, target_index)
+    protected = footnote_definition_lines(prose) if target_index.get('okf_version') == '0.3' else set()
+    for start, end, is_wiki in sorted({(start, end, is_wiki) for _, start, end, is_wiki in spans}):
         target_text = content[start:end]
         result = (resolve_wikilink(source_relative, target_text, target_index, schema)
                   if is_wiki else resolve_standard_link(source_relative, target_text, target_index))
@@ -317,6 +346,10 @@ def scan_links(source_relative, content, target_index, schema, apply_fixes=False
             continue
 
         candidates = result.get("candidates", [])
+        if target_index.get('okf_version') == '0.3':
+            line_start = content.rfind('\n', 0, start) + 1
+            if line in protected or re.match(r'\s*\[[^]]+\]:', content[line_start:start]):
+                result['safe_repair'] = False
         if len(candidates) == 1 and target_index.get("scan_errors"):
             issues.append(make_issue("🔴", f"{label} 候选范围不完整: {target_text}",
                                      f"目录扫描失败，不能判定唯一目标；已见候选: {candidates[0]}", line=line))
@@ -334,8 +367,8 @@ def scan_links(source_relative, content, target_index, schema, apply_fixes=False
                     new_target = path_part + "?" + query + (sep + anchor if sep else "")
             problem = f"发现失效 Wikilink: [[{target_text}]]" if is_wiki else f"发现死链: {target_text}"
             suggestion = f"[[{new_target}]]" if is_wiki else new_target
-            issues.append(make_issue("🔴", problem, f"修正为 {suggestion}", line=line, is_auto=True))
-            if apply_fixes:
+            issues.append(make_issue("🔴", problem, f"修正为 {suggestion}", line=line, is_auto=result.get("safe_repair", True)))
+            if apply_fixes and result.get("safe_repair", True):
                 replacements.append((start, end, new_target))
                 resolved_targets.add(candidates[0])
         elif len(candidates) > 1:
@@ -367,7 +400,7 @@ def check_sources(relative_path, metadata, target_index):
             issues.append(make_issue("🔴", "sources 条目缺少有效 resource", "补充来源路径或 URI", line=1))
             continue
         from wiki_local_sources import resolve_local
-        result = resolve_local(target_index['base'], relative_path, resource)
+        result = target_index['local_sources'].resolve(relative_path, resource)
         if result is None:
             result = resolve_standard_link(relative_path, resource, target_index)
         if result.get('grant_error'):
@@ -567,13 +600,11 @@ def check_index_consistency(content, pages, target_index, schema, source_relativ
     """Report duplicate entries, wrong sections, and stale optional counters."""
     issues = []
     source_relative = source_relative or schema["paths"]["index"]
-    prose = mask_non_prose(content)
+    prose, spans = parsed_navigation(content, target_index)
     headings = list(re.finditer(r"^##\s+(.+?)\s*$", prose, re.M))
     sections = set(schema["index_sections"].values())
     seen = set()
-    spans = [(position, start, end, False) for position, start, end in standard_link_occurrences(prose)]
-    spans += [(start, start, end, True) for start, end in wikilink_spans(prose)]
-    for position, start, end, is_wiki in sorted(set(spans)):
+    for position, start, end, is_wiki in spans:
         target = content[start:end]
         result = (resolve_wikilink(source_relative, target, target_index, schema)
                   if is_wiki else resolve_standard_link(source_relative, target, target_index))
@@ -694,6 +725,14 @@ def plan_repairs(kb_dir, schema, markdown_files, target_index, snapshot, index_r
             link_issues, resolved_targets = [], set()
         else:
             content, link_issues, resolved_targets = scan_links(relative, content, target_index, schema, apply_fixes=page_writable)
+        if content != before_links and target_index.get('okf_version') == '0.3':
+            sources = metadata.get('sources', [])
+            if isinstance(sources, dict):
+                sources = [sources]
+            if any(isinstance(item, dict) and str(item.get('resource', '')).startswith('urn:llm-wiki:source:')
+                   for item in (sources if isinstance(sources, list) else [])):
+                link_issues.append(make_issue('🔴', '正文链接修复将使本地来源授权过期',
+                    '核实修复 diff 后运行 bind_source.py KB --list，再逐源执行 bind_source.py KB PAGE RAW --renew；不会自动续权', line=1))
         if content != before_links:
             parsed = snapshot.parse(content, relative)
             if not parsed[3]:
@@ -815,7 +854,7 @@ def main():
         parser.error("--upgrade-repair requires --fix --lint-files")
     from wiki_upgrade import guard
     try:
-        guard(args.kb_dir, write=(args.fix and not args.dry_run) or args.save_reviews)
+        initial_check = guard(args.kb_dir, write=(args.fix and not args.dry_run) or args.save_reviews)
     except SchemaError as exc:
         parser.error(str(exc))
 
@@ -834,7 +873,7 @@ def main():
     if not kb_dir.exists():
         parser.error(f"知识库目录不存在: {kb_dir}")
 
-    missing = validate_structure(kb_dir, schema)
+    missing = validate_structure(kb_dir, schema, upgrade_notice=False)
     if missing:
         parser.error("知识库结构不完整: " + ", ".join(missing))
 
@@ -929,7 +968,7 @@ def main():
     plan, all_issues = plan_repairs(kb_dir, schema, markdown_files, target_index, snapshot,
                                     index_relative, repair_enabled, args.strict_sources, all_issues)
 
-    review_data, stale_reviews = annotate_reviews(all_issues, snapshot, reviews, checker_fingerprint())
+    review_data, stale_reviews = annotate_reviews(all_issues, snapshot, reviews, initial_check['rules'])
     if write_enabled:
         try:
             guard(kb_dir, write=True, paths=plan.replacements, repair=args.upgrade_repair)

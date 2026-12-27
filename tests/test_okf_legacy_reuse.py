@@ -8,6 +8,7 @@ import unittest
 
 from kb_fixture import ROOT, extract_legacy_skill, skill_python, page, snapshot
 from wiki_rule_fingerprint import checker_fingerprint
+from wiki_reviews import compatible_review_rules
 
 
 class LegacyReuseTests(unittest.TestCase):
@@ -50,7 +51,7 @@ class LegacyReuseTests(unittest.TestCase):
             reviews.write_text(json.dumps(data, ensure_ascii=False))
             self.assertIn('已有有效复核记录', self.command(old, 'lint_wiki.py', kb, '--review-file', str(reviews)))
             if version:
-                self.assertEqual(checker_fingerprint(old / 'scripts'), checker_fingerprint())
+                self.assertIn(checker_fingerprint(old / 'scripts'), [checker_fingerprint(), *compatible_review_rules(checker_fingerprint())])
                 self.command(old, 'lint_wiki.py', kb, '--review-file', str(reviews), '--save-reviews')
                 original = snapshot(temp)
                 for args in [('人数',), ('--catalog',), ('--index-notes',)]:
@@ -66,6 +67,20 @@ class LegacyReuseTests(unittest.TestCase):
             self.assertIn('已有有效复核记录', output)
             self.assertNotIn('未复用', output)
             self.assertEqual(before, snapshot(kb))
+            original_summary = summary.read_bytes()
+            summary.write_text(summary.read_text().replace('只有一人成功', '只有两人成功'))
+            self.assertIn('未复用', self.command(candidate, 'lint_wiki.py', kb, '--review-file', str(reviews)))
+            summary.write_bytes(original_summary)
+            if version == '0.3':
+                mapping_path = kb / '.llm-wiki/local-sources.json'
+                original_mapping = mapping_path.read_bytes()
+                mapping = json.loads(original_mapping)
+                for entry in mapping.values():
+                    for grant in entry['sources'].values():
+                        grant['sha256'] = '0' * 64
+                mapping_path.write_text(json.dumps(mapping))
+                self.assertIn('未复用', self.command(candidate, 'lint_wiki.py', kb, '--review-file', str(reviews)))
+                mapping_path.write_bytes(original_mapping)
             raw.write_text(page('source-material', '原文', 'two people succeeded'))
             self.assertIn('未复用', self.command(candidate, 'lint_wiki.py', kb, '--review-file', str(reviews)))
             if version:
@@ -78,7 +93,7 @@ class LegacyReuseTests(unittest.TestCase):
             return {record['rules'] for record in data['records']}
 
     def test_search_upgrade_reuses_reviews_in_both_formats(self):
-        for reference in ('4a28f73', '61ea124'):
+        for reference in ('4a28f73', '61ea124', 'ff33424'):
             for version in ('0.2', '0.3'):
                 with self.subTest(reference=reference, version=version):
                     self.exercise(reference, ROOT, version)

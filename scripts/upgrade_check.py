@@ -61,7 +61,8 @@ def evidence_check(kb, scope=None):
                                 schema['paths']['index'], False, False, [])
         exported, stale = annotate_reviews(issues, snapshot, records, checker_fingerprint())
         from wiki_reviews import compatible_review_rules, dependency_fingerprint
-        allowed = {checker_fingerprint(), *(compatible_review_rules(checker_fingerprint()) if __import__('okf_metadata').bundle_version(base) == '0.2' else [])}
+        rules = checker_fingerprint()
+        allowed = {rules, *compatible_review_rules(rules)}
         used = {r['id'] for r in exported['records'] if r['status'] != 'pending'}
         diagnoses = []
         for record in records:

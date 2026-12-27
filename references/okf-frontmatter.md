@@ -4,7 +4,7 @@
 
 ## 版本选择与 0.3 规则
 
-Skill 0.5.1 与 OKF 格式版本 0.3 独立。新库索引声明 `okf_version: "0.3"`；运行时按每库 `wiki/index.md` 的声明识别；既有索引声明 0.2 或未声明版本时继续使用旧解析，lint 与 `--fix` 不升级版本。未知声明拒绝来源扫描和旧路径回退，不猜测或改写。
+Skill 版本与 OKF 格式版本独立。新库索引声明 `okf_version: "0.3"`；运行时按每库 `wiki/index.md` 的声明识别；既有索引声明 0.2 或未声明版本时继续使用旧解析，lint 与 `--fix` 不升级版本。未知声明拒绝来源扫描和旧路径回退，不猜测或改写。
 
 - 0.3 使用隔离 YAML 1.2 Core 解析：`010` 为 10，`0o10` 为 8，`1:30`、`Yes`、`on` 与纯日期为字符串；重复键及未知标签拒绝。未知字段、嵌套扩展与未修改标量保留原始文本。
 - 0.3 标准路径统一以 `wiki/` 为包根，`/raw/a.md` 如存在只表示 `wiki/raw/a.md`；无前导 `/` 的路径从当前页目录起算。URI 百分号解码后进行大小写、隐藏路径、越界和符号链接边界校验。普通链接、图片和 `sources[].resource` 共用解析规则，不能借 `/wiki/` 前缀或 `../../raw/a.md` 读取包外原件。
@@ -111,7 +111,7 @@ type: concept
 title: 向量数据库
 description: 面向语义检索与 RAG 场景的向量索引与召回能力。
 tags: [concept, retrieval, rag]
-generated: { by: llm-wiki/0.1.0, at: 2026-09-14T08:30:00Z }
+generated: { by: "<模板渲染的 generated.by>", at: 2026-09-14T08:30:00Z }
 status: stable
 sources:
   - id: source-summary

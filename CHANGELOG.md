@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.2
+
+- Bound source-map, directory-entry and path-resolution caches to one read-only inventory.
+- Repair unambiguous OKF 0.3 navigation links with omitted directories and report local grant expiry.
+- Validate native-format legacy review reuse against real archived CLIs; changed claims, source text and grants still invalidate records.
+- Compute review dependency fingerprints only for findings that contain review candidates.
+- Add alternating maintenance benchmarks and cache count / invalidation regression tests.
+
 ## 0.5.1
 
 - Restore Python 3.10 and 3.11 parsing of the review-saving CLI.

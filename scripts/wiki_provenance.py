@@ -99,7 +99,7 @@ def claim_blocks(prose):
 
 
 class ProvenanceGraph:
-    def __init__(self, kb_dir, schema, resolve, documents=None, resolve_claim_link=None):
+    def __init__(self, kb_dir, schema, resolve, documents=None, resolve_claim_link=None, local_sources=None):
         if '_okf_version' not in schema:
             from okf_metadata import bundle_version
             schema = {**schema, '_okf_version': bundle_version(kb_dir)}
@@ -130,6 +130,8 @@ class ProvenanceGraph:
         self.evidence_indexes = {}
         self.drift = defaultdict(set)
         self.drift_advice = defaultdict(set)
+        from wiki_local_sources import LocalSourceResolver
+        local_sources = local_sources or LocalSourceResolver(kb_dir)
         for path, document in self.documents.items():
             sources = document["metadata"].get("sources", [])
             if isinstance(sources, dict) and self.schema.get('_okf_version') == '0.3':
@@ -140,7 +142,7 @@ class ProvenanceGraph:
                 if not isinstance(source, dict) or not isinstance(source.get("resource"), str):
                     continue
                 from wiki_local_sources import resolve_local
-                result = resolve_local(kb_dir, path, source['resource'])
+                result = local_sources.resolve(path, source['resource'])
                 if result is None:
                     result = resolve(path, source['resource'])
                 if result.get('grant_error'):
@@ -419,7 +421,7 @@ def check_provenance(kb_dir, schema, target_index, documents, content_by_path, p
 
     provenance = ProvenanceGraph(kb_dir, schema,
         lambda source, target: resolve_standard_link(source, target, target_index), documents,
-        resolve_claim_link=resolve_claim_link)
+        resolve_claim_link=resolve_claim_link, local_sources=target_index["local_sources"])
     for relative, (_, metadata, body, error) in parsed_by_path.items():
         if error:
             continue

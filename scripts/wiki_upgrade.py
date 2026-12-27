@@ -1,6 +1,5 @@
 """Per-library upgrade receipts. Inspection never writes or executes manifest data."""
 import hashlib
-from functools import lru_cache
 import json
 import os
 from pathlib import Path
@@ -34,7 +33,6 @@ def system_path(kb, name, create=False):
     return path
 
 
-@lru_cache(maxsize=8)
 def installed_rules(manifest_hash):
     return checker_fingerprint()
 

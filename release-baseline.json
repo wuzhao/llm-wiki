@@ -13,21 +13,20 @@
   "compatibility": {
     "evidence": {
       "from": "468e079e8cc5d7f053d24f79a4a2e09c1f90a05685596a62e00ec180e5bce951",
-      "to": "1221beaff1037285431f61ec70952e2ab675fd2e8a3c02094ad5e2d44ddb548a",
+      "to": "c3e715f1c7df27cb8797136427fa0e9572a1786e36fd6ab7e99201c0fd1796b6",
       "contract": "compatible-with-live-validation",
       "tests": [
         "tests/test_okf_legacy_reuse.py",
-        "tests/test_okf_runtime.py",
-        "tests/test_review_fingerprints.py"
+        "tests/test_scan_scope.py"
       ]
     },
     "compatibility": {
       "from": "cb28725df0e00121b712a0123e4012e74e231f4045dc868f6c949ef23479862e",
-      "to": "e8819b752218d162375b8117d4c044e608633492be1dc788c81e2244a222c4fb",
+      "to": "b87b50ed018a913d451091de6c2d27353b6983933f574cc3ec43e4d1d099eb1b",
       "contract": "compatible-with-live-validation",
       "tests": [
         "tests/test_okf_legacy_reuse.py",
-        "tests/test_rule_fingerprint.py"
+        "tests/test_scan_scope.py"
       ]
     },
     "schema": {
@@ -42,12 +41,11 @@
     },
     "upgrade-format": {
       "from": "7fca878054b65f0fdde458a84b7ecf2efcd28da7c20f48d0a27225a1669aca37",
-      "to": "baba7bc36ea4099b96fb5422075636d05e0a9ced8697d1d4c2581259a713341a",
+      "to": "0702815feeacbfdb20e4d9bec47081d48fa78d1429dbb0fc8438527210a4df82",
       "contract": "compatible-with-live-validation",
       "tests": [
-        "tests/test_okf_runtime.py",
-        "tests/test_upgrade.py",
-        "tests/test_upgrade_integration.py"
+        "tests/test_okf_legacy_reuse.py",
+        "tests/test_scan_scope.py"
       ]
     }
   }

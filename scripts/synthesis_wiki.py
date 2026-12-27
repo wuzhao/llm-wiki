@@ -111,7 +111,7 @@ def read_checkpoint(documents, logs_prefix):
 
 def build_plan(kb_dir, schema, force=False, details=False):
     index = build_target_index(kb_dir, schema)
-    graph = ProvenanceGraph(kb_dir, schema, lambda owner, target: resolve_standard_link(owner, target, index))
+    graph = ProvenanceGraph(kb_dir, schema, lambda owner, target: resolve_standard_link(owner, target, index), local_sources=index["local_sources"])
     errors = {**index["scan_errors"], **graph.errors}
     checkpoint, checkpoint_errors = read_checkpoint(graph.documents, schema["paths"]["logs"] + "/")
     errors.update(checkpoint_errors)

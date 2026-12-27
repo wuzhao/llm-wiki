@@ -37,7 +37,7 @@ class RuleFingerprintTests(unittest.TestCase):
                 ('scripts/lint_wiki.py', 'Read semantic reviews;', 'Load semantic reviews;', False),
                 ('scripts/lint_wiki.py', 'lint | mode=fix', 'lint | mode=repair', False),
                 ('scripts/lint_wiki.py', '孤儿页面，没有其他内容页指向此页', '孤儿页面', False),
-                ('scripts/wiki_provenance.py', 'resolve_claim_link=resolve_claim_link)', 'resolve_claim_link=None)', True),
+                ('scripts/wiki_provenance.py', 'resolve_claim_link=resolve_claim_link,', 'resolve_claim_link=None,', True),
                 ('scripts/wiki_links.py', 'normalized in exact or normalized in slugs', 'normalized in exact', True),
                 ('scripts/wiki_config.py', '(base / relative_path).resolve()', '(base / relative_path).absolute()', True),
                 ('scripts/wiki_config.py', '缺少有效的 metadata.version', '缺少模板版本', False),

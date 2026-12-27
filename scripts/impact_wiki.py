@@ -24,7 +24,7 @@ def main():
         if missing:
             parser.error("知识库结构不完整: " + ", ".join(missing))
         index = build_target_index(base, schema)
-        graph = ProvenanceGraph(base, schema, lambda source, target: resolve_standard_link(source, target, index))
+        graph = ProvenanceGraph(base, schema, lambda source, target: resolve_standard_link(source, target, index), local_sources=index["local_sources"])
         sources = [resolve_within(base, path).relative_to(base).as_posix() for path in args.source]
         for source in sources:
             if source not in graph.documents:

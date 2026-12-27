@@ -6,24 +6,7 @@
 
 ## 目录结构
 
-```text
-.
-├── AGENTS.md              # 本文件，管理 Schema 与核心工作约定
-├── raw/                   # 原始素材层，包含正文、原始响应快照与附件
-│   └── assets/            # 原始响应、图片、PDF、MP3 等附件，不作为素材页处理
-│       └── YYYYMM         # 快照与附件按月存储在不同的子目录
-└── wiki/                  # 生成的 Wiki 页面，遵循 llm-wiki 规范
-    ├── analyses/          # query 的归档输出（YYYYMMDD - <topic>.md）
-    ├── concepts/          # 概念页（术语、方法、原理等）
-    ├── entities/          # 实体页（项目、工具、组织、人物等）
-    ├── hubs/              # 主题聚合与结构化导航页
-    ├── logs/              # 操作日志（YYYYMM.md，按月存储）
-    ├── summaries/         # 对应 raw 素材的摘要页
-    ├── index.md           # 全局索引
-    └── overview.md        # 知识库概览
-```
-
----
+原始素材在 `raw/`，附件与响应快照在 `raw/assets/YYYYMM/`；知识页在 `wiki/` 的 summaries、concepts、entities、hubs、analyses 子目录，导航为 index.md 与 overview.md，日志在 logs/YYYYMM.md。系统数据 `.llm-wiki/` 不参与内容索引。
 
 ## 必要底线
 

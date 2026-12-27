@@ -197,15 +197,9 @@ raw 的日期、采集时间和媒体时长可作为对应主张的复核依据�
 
 只提交本次真实完成且仍有效的记录，可以保留 pending。空模板、任何已完成但未找到或失效的项都会拒绝保存。保存保留默认库中其他记录，pending 不覆盖完成项；旧失效记录保留用于回查，不会因此生效。局部导出不能替换全库文件。旧文件导入也使用此命令，若有过期项，先另存仅含已验证完成项的 JSON 再导入，保留旧文件。记录仍使用 version 1 与 records 契约，默认存储附加 knowledge_base 防止跨库误用。下次普通 lint 自动读取，无需每次指定。
 
-### 0.3.2 HTML 修正的本地筛查
+### HTML 本地筛查
 
-先查看 raw frontmatter 的来源 URL 和原始响应附件路径，只筛选保存了 HTML 的来源。对这些本地 HTML 使用 `scripts/html_markdown.py` 中现行转换函数，与 raw 正文逐段比较，优先核对表格、base 相对链接与段落边界。在项目目录可执行以下只读命令，将 `<LOCAL_HTML>` 换为本地原件、`<SOURCE_URL>` 换为对应来源 URL，结果输出到终端，再与 raw 正文比较：
-
-```bash
-PYTHONPATH=scripts .venv/bin/python -c 'import sys; from pathlib import Path; from html_markdown import ArticleTextParser; p=ArticleTextParser(sys.argv[2]); p.feed(Path(sys.argv[1]).read_text(encoding="utf-8")); p.close(); print(p.text())' "<LOCAL_HTML>" "<SOURCE_URL>"
-```
-
-非 UTF-8 原件须按采集响应声明解码，不能忽略解码错误。不覆盖 raw，也不重抓全库；无本地原件时报告无法比较及涉及来源数。仅在实际文本、链接或来源归因存在差异时，列出对应摘要和传递依赖主张，经授权按正常 ingest 更新来源并复核；纯排版差异先确认不会改变论断含义。
+统一按 [升级说明](upgrade-policy.md#032-html-本地筛查) 使用现存本地字节比较，仅报告实际差异与受影响来源，不自动覆盖 raw 或联网重抓。
 
 ### 开发与发布检查
 
