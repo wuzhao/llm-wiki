@@ -19,6 +19,12 @@ release-baseline.json 是独立已审核基准，不能由安装生成命令更�
 
 发布评审后手工更新基准信号并记录评审依据，再生成安装清单；二者必须分别审查。分发包保留基准以支持离线开发校验，无需 .git。固定样本完整人工语义编译仍按 golden-sample 执行，自动测试不能替代人工批准。
 
+## 打包与本地分发
+
+从开发目录分发时，用 `git archive HEAD --output=/path/to/llm-wiki.tar` 导出已提交版本，再解包到新的安装目录。归档只包含受版本管理的文件，不携带被忽略的 `scratch/` 报告、`.venv/`、缓存或 `.env`，未提交修改也不会进入归档。先核对暂存、未暂存与未跟踪内容，避免把工作区验证结果误当成归档内容。
+
+保留开发目录中的验证报告；在解包后的安装中，按 [前置检查](../references/preflight.md) 使用同一 Python 3.10+ 解释器安装 `requirements.txt` 依赖并验证工具。分发副本不能覆盖已有知识库，替换安装后立即按 [升级策略](../references/upgrade-policy.md) 检查。
+
 ## 跨版本检查
 
 在完整 Git 克隆中运行测试。GitHub Actions 在 Ubuntu 与 macOS 上分别运行 Python 3.10、3.13，单个环境失败时其余任务继续。历史回归通过 `git archive` 读取旧提交，检出深度设为 `fetch-depth: 0`。浅克隆可先用 `git fetch --unshallow` 补齐历史。

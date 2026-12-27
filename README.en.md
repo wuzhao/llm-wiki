@@ -4,28 +4,60 @@
 
 [简体中文](README.md) | **English**
 
-Let your agent build and maintain a Markdown wiki with traceable sources.
+For people who collect research material or maintain shared technical knowledge: use it inside AI agents such as Codex and Antigravity (capable of reading and writing local files, running tools, and accessing the network) to turn scattered sources into a searchable local Markdown wiki with traceable origins and preserved history.
 
-Inspired by Andrej Karpathy's [LLM Wiki pattern](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f), this project compiles incoming material into a persistent collection of linked pages. The agent integrates new evidence, revises existing knowledge, and answers questions against that accumulated work. You choose the sources and questions; the agent handles the maintenance.
+Just give your agent material and questions in plain language. This is an Agent Skill providing organization rules and tools, not a standalone chat app.
 
-## What it maintains
+## What it can do
 
-- Captured sources with available origin information, timestamps, and versions.
-- Summaries, entities, concepts, analyses, and topic hubs linked to their evidence.
-- Topic checks on every ingestion, with resumable reviews of older summaries and recorded reasons for deferred topics.
-- Answers and research suggestions with citations, explicit uncertainty, and preserved disagreements.
-- Navigation and operation logs, backed by checks for broken links, missing evidence, and stale dependencies.
+Inspired by Andrej Karpathy's [LLM Wiki pattern](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f), this skill follows a compile-first, retrieve-as-needed approach: compile material into linked knowledge pages first, then answer questions from those pages and original evidence.
 
-Use it for ongoing research, technical reference collections, and shared knowledge that needs a traceable connection to its sources.
+- Ingest and organize local text, web pages, and pasted notes with source metadata, capture times, and versions; preserve non-text attachments byte-for-byte in `raw/assets/` and link separately extracted text.
+- Incrementally maintain summaries, entity pages, and concept pages; evaluate topics worth standalone pages on every ingestion and keep history, conflicts, and deferred candidates.
+- Answer questions and explore knowledge gaps from wiki evidence, citing supporting pages and stating uncertainty explicitly.
+- Check links, navigation index, evidence, and staleness; preview and apply safe repairs when authorized.
 
-## Install through your agent
+## How LLM Wiki works
 
-Use an agent with network access, local file access, and tool execution. The project supports macOS and Linux. Keep the skill and knowledge base in separate directories within the workspace:
+Instead of feeding raw files to an AI repeatedly for one-off Q&A, LLM Wiki compiles material into a persistent, interlinked, source-traceable local knowledge base.
 
-| Workspace-relative location | Purpose |
-| --------------------------- | ------- |
-| `skills/llm-wiki/` | Skill instructions, templates, and tools |
-| `my-wiki/` | Sources, knowledge pages, and logs |
+```text
+[Sources: local text / web pages / attachments]
+  │
+  ▼
+Save originals in raw/ (attachments in raw/assets/)
+  │
+  ▼
+Agent reads, understands, and checks sources
+  │
+  ▼
+Compile & update wiki/ (summaries, entities, concepts;
+check topics worth dedicated pages)
+  │
+  ▼
+Update navigation · Run read-only lint · Append log
+  │
+  ▼
+[Persistent Knowledge Base]
+  │
+  ├──▶ Ask a question: search wiki/ & verify raw/
+  │      └─▶ Answer with citations (archive on request)
+  │
+  └──▶ Explore topics: find links & knowledge gaps
+         └─▶ Suggest next sources (save on request)
+```
+
+- **Skill (rules & templates)**: defines directory layout, compilation protocols, guardrails, and review standards.
+- **Agent (reading & compilation)**: understands content, extracts entities and concepts, checks originals, and writes cited answers.
+- **Scripts (deterministic tools)**: save originals and snapshots, run search and impact analysis, and perform structural checks and safe repairs.
+
+Queries and exploration are read-only by default; they write to the wiki only when you explicitly ask to save or archive.
+
+## Installation and upgrades
+
+The runtime supports macOS / Linux and requires Python 3.10+ with PyYAML from [requirements.txt](requirements.txt). Install dependencies and run tools with the same verified interpreter (see [Preflight](references/preflight.md)). The installation prompt below includes this setup, so no manual commands are needed first.
+
+Prefer a workspace-level installation that keeps the skill separate from the knowledge base, such as `skills/llm-wiki/` for rules, templates, and tools and `my-wiki/` for your content. Send your agent:
 
 ```text
 Install llm-wiki in this workspace:
@@ -35,225 +67,191 @@ Read the repository instructions and SKILL.md. Use this agent's workspace
 skill directory if supported; otherwise put the complete project at
 skills/llm-wiki and provide an explicit loading instruction.
 Keep the skill separate from the knowledge base and preserve existing installations.
-Prepare the environment and dependencies, verify the tools, and report
-the installation path, verification results, and how to load it later.
+Prepare Python 3.10+ and the dependencies in requirements.txt, verify the tools,
+and report the installation path, verification results, and how to load it later.
 ```
 
-`skills/llm-wiki/` is a location for explicit loading; automatic discovery depends on the agent. Existing installations elsewhere can also be selected explicitly.
+Automatic discovery depends on the agent; existing installations elsewhere can also be loaded explicitly. In a new session, provide the actual skill and wiki paths.
 
-When distributing from a local development checkout, use `git archive HEAD --output=/path/to/llm-wiki.tar` to export the committed version, then extract it into a new installation directory. The archive includes tracked files and leaves out ignored `scratch/` reports, `.venv/`, caches, and `.env`, as well as uncommitted changes. Keep verification reports in the development checkout and prepare dependencies again after installation.
+### Upgrades and format compatibility
 
-## Build your first wiki
+- **Upgrade prompt**: immediately after replacing an installation (including first use after manual replacement), ask your agent: "Upgrade llm-wiki and run incremental checks on my-wiki/."
+- **Read-only diagnostics and reuse**: runs local read-only checks first, reporting pending actions, reused reviews, and invalidation reasons before reviewing affected claims; missing, corrupt, or widely invalidated records require an explanation and workload estimate first, and persisting progress needs explicit authorization (restore a complete install before proceeding after a mixed install or downgrade).
+- **Independent format versions**: new wikis default to OKF 0.3, while existing wikis declaring 0.2 or no format stay on 0.2; installation, upgrades, and safe repairs never force format conversions or bulk-rewrite historical originals or generation versions.
+- **Details**: see [Upgrade and recovery](references/upgrade-policy.md), [Incremental upgrade checks](references/review-workflow.md#升级增量检查), [Optional OKF adaptation](references/upgrade-policy.md#可选-okf-格式适配), and [CHANGELOG.md](CHANGELOG.md).
 
-These examples use this workspace's skill installation and `my-wiki/`. Substitute your own paths. In a new session, identify the skill and knowledge base locations and use the installation's loading instruction if needed.
+## Quick start
 
-### Initialize an empty knowledge base
+Once installed, send these prompts to your agent one step at a time, substituting your preferred directory or wiki name.
+
+If you already have a wiki, skip initialization and start with a read-only check:
 
 ```text
-Use this workspace's llm-wiki installation to initialize a separate,
-empty knowledge base at my-wiki/. Validate it and report its absolute path.
+Load this workspace's llm-wiki installation and open /actual/path/my-wiki/.
+Check it read-only and tell me whether it is ready to use and whether
+any upgrade actions are pending. Do not initialize it again or change content.
 ```
 
-Initialization requires an empty target. Open an existing wiki directly rather than initializing it again. For English page content, see [Language and schema](#language-and-schema).
+Once the target is confirmed, ask a question directly or continue with the example below.
 
-### Ingest source material
-
-A local text file:
+### Step 1: Initialize
 
 ```text
-Ingest /path/to/article.md into my-wiki/.
-Update its source summary and integrate new evidence into the relevant pages.
+Use this workspace's llm-wiki installation to initialize a separate
+knowledge base at my-wiki/. Validate it and report its actual location.
 ```
 
-A web page, using its actual URL:
+> ⚠️ Note: The target may be an empty directory or a new directory that does not yet exist, as long as its parent exists. It must sit outside the skill directory and cannot be a symlink. Open an existing wiki directly instead of re-initializing.
+
+You should see the resolved wiki path, created directories such as `raw/` and `wiki/`, and validation results.
+
+### Step 2: Ingest your first source
 
 ```text
-Ingest this page into my-wiki/: <page URL>
+Save this note in my-wiki/ and write a summary. If a topic deserves
+its own knowledge page, create one. Report where the results were
+saved and whether validation passed.
+Title: When caching is appropriate
+Text: Caching reuses earlier computation, but needs clear hit conditions
+and an invalidation strategy.
 ```
 
-Pasted text:
+You should see paths to the original and its summary, plus topic check and validation results; short notes may need only a summary rather than a new concept page. You can also pass a local text file, web URL, or attachment (attachments are saved byte-for-byte first, then text is extracted per agent capability without fabricating missing content).
+
+### Step 3: Ask your first question
 
 ```text
-Ingest the following note into my-wiki/.
-Title: Cache validity
-Text: Reusing a cached result requires clear validity and invalidation conditions.
+Based on my-wiki/, explain when caching is appropriate.
+Cite the supporting pages, distinguish disagreements between sources,
+and identify gaps where evidence is insufficient.
 ```
 
-### Query the wiki
+The note supports clear hit conditions and an invalidation strategy, but does not tell whether a specific workload justifies caching; the answer cites wiki pages and notes that gap. Queries are read-only by default; add "Archive the answer in the wiki" to save it.
+
+## Everyday use
+
+### Update material that has changed
 
 ```text
-Query my-wiki/: when is caching appropriate?
-Cite the supporting pages and explain the conditions and disagreements
-behind the claims.
+Update the source "When caching is appropriate" in my-wiki/;
+first verify its existing source identity.
+New text: Caching reuses earlier computation; alongside hit conditions
+and an invalidation strategy, assess maintenance costs.
+Update affected pages, preserve history and conflicts, finish incomplete
+steps, and list anything awaiting review.
 ```
 
-Queries are read-only by default. Ask to archive the answer to save it as an analysis page.
+Same-location files and URLs continue automatically. For moved files, changed URLs, pasted text, or revised attachments, name the existing source so the agent verifies identity first; matching titles do not prove identity, and unchanged complete sources reuse existing pages (see [Ingestion policy](references/ingest-policy.md)).
 
-## Keep the wiki useful
-
-### Revisit a changed source
+### Organize growing collections or find research directions
 
 ```text
-Ingest the updated /path/to/article.md into my-wiki/. Update affected pages,
-preserve relevant history and conflicts, and list anything awaiting review.
+Review the existing summaries in my-wiki/ for useful entities and concepts.
+Create or update pages when justified; retain deferred topics and reasons
+when evidence is insufficient.
 ```
 
-### Explore an open question
+Synthesis turns reusable insights from summaries into entity or concept pages; the first pass scans historical summaries, while later passes review changes and deferred candidates incrementally (explicit requests can still scan the full corpus).
 
 ```text
-Explore the caching material in my-wiki/. Identify unanswered questions,
-missing evidence, and connections worth investigating.
+Explore the caching material in my-wiki/ and identify unanswered questions,
+missing evidence, and directions for further research.
 ```
 
-Exploration is read-only by default. Request saving explicitly to keep the result.
+Exploration is read-only by default; add "Save the exploration results" to write them to disk.
 
-### Synthesize existing summaries
+### Find problems before applying repairs
 
 ```text
-Review the existing summaries in my-wiki/. Create or update entity and
-concept pages when the evidence supports them; retain deferred topics
-with their reasons and the information needed to revisit them.
+Check the health of my-wiki/ and report findings, claims awaiting review,
+and proposed actions.
 ```
-
-The first synthesis pass reviews the existing backlog. Later ingestion reviews changed summaries, affected dependencies, and deferred topics matched by new evidence. Explicit synthesis requests can still review the full corpus. Page creation depends on useful evidence, not mention counts or a quota.
-
-### Check and repair
-
-Start with a check:
 
 ```text
-Check the health of my-wiki/. Report findings and proposed actions.
+Preview the safe repairs from that report without changing files.
+List the exact targets and findings that still require judgment.
 ```
-
-To apply repairs:
 
 ```text
-Apply the safe fixes from that report, recheck, and list the findings
-that still need judgment or additional evidence.
+Apply the previewed safe repairs, recheck, and list remaining findings.
 ```
 
-### If you want to operate the tools yourself
+- **Read-only checks and safe repairs**: checks report findings by default, and display filters never alter scan scope, repair scope, or exit status; preview (`lint --fix --dry-run`) before applying deterministic fixes (`lint --fix`).
+- **Reused reviews**: verified review records are reused automatically, while raw findings and pending claims are counted separately.
+- **Human confirmation boundary**: the agent may verify direct statements and propose support for derived or approximate values, while those two categories require individual confirmation by the designated human reviewer (tools neither authenticate reviewers nor certify factual truth).
+- **Details**: see [Lint policy](references/lint-policy.md) and [Review workflow](references/review-workflow.md).
 
-Ask the agent about any of these workflows, modes, or tools:
-
-| Operation | Name to use with the agent | Result |
-| --------- | -------------------------- | ------ |
-| Initialize | `init` | Create the base structure and files in an empty directory |
-| Ingest and update | `ingest` | Handle new sources, revisions, duplicate input, and unfinished processing; maintain summaries and relevant pages |
-| Synthesize knowledge | `synthesize` | Review existing summaries, maintain entity and concept pages, and retain deferred topics |
-| Query | `query` | Synthesize an answer with citations; read-only by default |
-| Archive an answer | `query` with an archive/save request | Save the answer as an analysis page |
-| Explore | `explore` | Investigate knowledge gaps, connections, and structural improvements; read-only by default |
-| Save an exploration | `explore` with a save request | Save an analysis or topic hub |
-| Check health | `lint` | Report structural, navigation, evidence, conflict, and freshness findings |
-| Preview repairs | `lint --fix --dry-run` | Preview deterministic repairs without changing files |
-| Apply safe repairs | `lint --fix` | Apply the supported deterministic fixes |
-| Clean up | `cleanup` | Remove authorized targets, clean up references, and check the result |
-| Search | `search` | Rank matching pages, follow retired names and browse the read-only catalog |
-| Analyze source impact | `impact` | List affected pages without changing files |
-
-Archiving and saving are workflow options; `search` and `impact` are supporting tool capabilities. The agent maps these names to the current implementation.
+### Check impact before removing content
 
 ```text
-Explain ingest, query, lint, and safe repairs. Give me manual steps and
-commands for my environment, including which reading and synthesis steps
-still require the agent.
+Analyze the impact of deleting specified pages from my-wiki/.
+List exact paths and incoming references; do not delete anything yet.
 ```
 
-## How it works
+Review the impact report before authorizing exact targets. Deletion, renaming, and bulk link edits require impact review first, and newly added targets need fresh authorization.
 
-The skill defines the rules and page templates. Tools handle capture, search, dependency inspection, and deterministic checks; the agent interprets evidence and maintains the written knowledge. Each operation identifies the skill location and target knowledge base first.
+### Workflows and helper tools
 
-### Compilation and retrieval
+In everyday use, just describe your goal in plain language; those goals map to the eight core workflows below (archiving, repair previews, and safe repairs are options within them):
 
-```text
-ingest
-[Files / URLs / Text]
-         │
-         ▼
-[Agent with Skill rules]
-         │
-         ▼
-[Ingestion tool] ▶ [raw/ and URL snapshots in raw/assets/]
-         │
-         ▼
-[Agent: compile / update wiki/]
-         │
-         ▼
-[Update index and Read-only lint]
-         │
-         ├─ blocking errors ▶ [Correct and recheck]
-         ├─ pass            ▶ [Log completion and remaining warnings]
-         └─ cannot finish   ▶ [Report writes and log incomplete status]
+| Task | Name | Purpose |
+| ---- | ---- | ------- |
+| Initialize | `init` | Create a wiki in an empty or new directory |
+| Ingest and update | `ingest` | Capture sources, continue version history, and complete compilation |
+| Synthesize | `synthesize` | Maintain entities, concepts, and candidates from existing summaries |
+| Query | `query` | Answer with citations; archive on request |
+| Explore | `explore` | Discover gaps and connections; save on request |
+| Check and repair | `lint` | Report read-only; explicitly preview or apply safe repairs |
+| Check upgrades | `upgrade` | Check pending upgrade actions and affected claims |
+| Clean up | `cleanup` | Delete authorized targets and clean up references |
 
-query / explore
-[Question] ▶ [Agent: targeted search or catalog]
-                              │
-                              ▼
-                [Read wiki/ and verify raw/]
-                              │
-                              ▼
-          [Answer with citations / Research directions]
-```
+Two common read-only helper tools are `search` (full-text search and the dynamic catalog) and `impact` (impact analysis). When you want to run commands manually, ask your agent to provide exact commands using your local installation path and verified Python interpreter.
 
-Ingest uses source identity and actual changes to choose initial capture or a version update; matching titles do not establish identity. Pasted-text revisions need an existing source identity, supplied by the agent through `--source-id`. An unchanged source that was fully processed returns its existing pages. If summary compilation, topic checks, or propagation of a prior update were unfinished, the agent completes that work. Every ingestion checks core entities, concepts, and related older summaries. Sufficient evidence leads to a page update or creation; deferred topics remain recorded in summary metadata. The read-only `synthesis_wiki.py` tool returns batch details and resumes progress from summaries and incremental log checkpoints; unchanged, unrelated summaries are not reread just because an interval is reached. Duplicate source content does not advance the interval.
+## Storage and backups
 
-For source revisions, the agent combines dependency records with full-text search to review affected claims. Current findings, history, and unresolved conflicts remain distinct. Archived analyses retain their historical text and are flagged for review when dependencies change. Use direct search for specific terms and `--catalog` for broad questions. Check handwritten entries with `--index-notes`. See the [query policy](references/query-policy.md). Queries read candidate pages in batches and trace important numbers, quotations, and conflicts back to raw sources.
-
-### Storage and provenance
-
-The wiki persists independently of a chat session as local Markdown with YAML metadata and associated files.
+The wiki persists outside chat sessions as Markdown pages with YAML metadata at the top, readable in any plain-text editor.
 
 | Location | Contents |
 | -------- | -------- |
-| `raw/` | Source material layer; material pages record bodies, origin information, capture times, and versions |
-| `raw/assets/` | Original web responses and attachments within the source layer; not processed as material pages |
-| `wiki/` | Summaries, entities, concepts, analyses, hubs, navigation, and logs |
+| `AGENTS.md` | Operating rules for this wiki, separate from this repository's development rules |
+| `raw/` | Original source records containing text, origin, capture time, and version |
+| `raw/assets/` | Original web response snapshots and byte-for-byte attachments; not parsed or repaired as source records |
+| `wiki/` | Summaries, entities, concepts, analyses, hubs, index, overview, and monthly logs |
+| `.llm-wiki/` | Upgrade receipts, recorded decisions, and local source authorization state |
 
-The index locates content, the overview describes coverage, and monthly logs record operations and pending reviews. Back up the complete knowledge base: logs summarize changes but do not provide a full file history. After manual edits, ask the agent to check references and navigation.
+The dynamic catalog is generated from current pages for browsing, while the index keeps handwritten notes and the overview summarizes coverage.
 
-See the [schema guide](references/schema.md), [schema.json](references/schema.json), and this project's [OKF 0.2 / 0.3 frontmatter profile](references/okf-frontmatter.md) for the file conventions.
+- **Full backups and external review storage**: back up the complete wiki directory (including `.llm-wiki/`, attachments, and logs; logs summarize changes and do not replace file history). Evidence reviews default to a separate `.llm-wiki-reviews/` directory outside the wiki (partitioned by resolved absolute path), so copying the wiki folder alone will not include them.
+- **Relocation and path changes**: moving a wiki to a new path may prevent automatic discovery of old review records. Back up external local source files and old review records together, validate them read-only to confirm ownership, and explicitly import valid items; missing records do not mean all reviews are invalid (see [Review storage and import](references/review-workflow.md#升级增量检查)).
+- **OKF 0.3 package boundaries**: `wiki/` is the package root, so ordinary links cannot reach `raw/`; referencing `raw/` originals requires per-page, per-source explicit authorization via stable source URIs stored in `.llm-wiki/`.
+- **Authorization expiry and renewal**: manual edits or `lint --fix` body-link repairs expire affected authorizations, requiring diff review and per-source renewal (authorization is separate from evidence review); see [OKF profile](references/okf-frontmatter.md), [Local source associations](references/upgrade-policy.md#本地来源关联), and [Lint policy](references/lint-policy.md).
 
-### Language and schema
+## Limits and boundaries
 
-The policies and templates currently use Chinese, with some headings and index categories required by the schema. For English prose, retain those structural labels and frontmatter values; renaming them changes the schema contract.
+- **Language and schema fields**: prose can be written in Chinese, English, or other languages, provided schema-required section headings, index categories, and frontmatter conventions are preserved; current policies and templates are mainly in Chinese.
+- **Extraction and non-text attachments**: web capture preserves code, links, and simple tables while keeping complex tables as HTML; it does not execute JavaScript, auto-download page images, or parse PDFs and other binary attachments built-in. Non-text attachments stay byte-for-byte in `raw/assets/` and can link to separately extracted text, with gaps reported when extraction fails.
+- **Read-only originals and historical captures**: existing original bodies in `raw/` are read-only, and entire historical captures are read-only; `lint --fix` may fill only determinable missing titles or types on the latest capture. Structural and integrity checks cover historical captures, while current-content and local source-change checks target the latest capture; missing external sources warn by default, whereas corrupt stored snapshots block checks.
+- **Evidence coverage and human confirmation**: passing structural checks or matching numbers in originals cannot substitute for factual verification. Report unreadable material, never present partial reads as whole-wiki conclusions, note that expired authorizations can leave impact analysis incomplete, and obtain designated human reviewer confirmation where required.
+- **Writes, repairs, and failure reporting**: checks report findings by default and safe repairs handle deterministic issues only; multi-file writes are not atomic, failed runs do not auto-rollback completed writes, and logging failures must be reported honestly. Recheck references, navigation, and authorizations after manual edits, and back up before cleanup.
+- **Execution model and isolation**: tasks run only on user request with no built-in background monitoring; web updates require re-ingestion while local source changes can be detected by checks. Separate directories do not provide permission isolation, and how remote models handle read content depends on your agent and model provider settings.
 
-### Operational boundaries
-
-Attachments can be stored byte-for-byte and linked to separately extracted text. Lint identifies the latest raw capture per source using the full inventory, even when only historical files are selected. Only the latest capture receives body-link, `sources`, required-section, and current local source-file checks. Historical captures retain frontmatter structure, body fingerprint, and stored response snapshot integrity checks. Missing external source files for the latest capture produce warnings by default; damaged stored snapshots remain errors for both latest and historical captures. Use `lint --strict-sources` when external source availability must block validation.
-
-Saved source identities survive relocation. New captures of files inside the knowledge base store relative paths. After confirming that a moved file or URL is the same source, use `--source-id` to continue its version history without rewriting old snapshots. See the [ingestion policy](references/ingest-policy.md).
-
-Lint prints a compact summary by default. Use `--details` for complete diagnostics or `--report-page` and `--report-category` to filter displayed details. These filters do not change scanning, repairs, or exit status; `--report-file` always exports the complete scan report. The [review workflow](references/review-workflow.md) explains how to export candidates, record evidence, and automatically reuse valid reviews. Original findings and pending evidence claims are counted separately; valid terminal reviews lower evidence warnings to advisory; strict exit codes use the resulting severity.
-
-- Extraction preserves code, links, and simple HTML tables; complex tables retain HTML. The fetcher does not execute JavaScript, download page images, or extract PDF and other binary attachment contents. Supply usable text when needed.
-- Existing raw bodies are read-only. `lint --fix` only fills determinable `type` and `title` fields in the latest raw capture; historical raw files remain entirely read-only. Other metadata corrections require source evidence and a log record.
-- Structural validity and a matching number do not prove a claim. Reading can continue across batches; disclose unreadable content and distinguish partial results from conclusions about the whole wiki.
-- Checks report findings by default; safe repairs handle deterministic cases. Deletion, renaming, and bulk link changes require an impact report and authorization for the exact targets.
-- Blocking errors need correction and rechecking; nonblocking warnings may remain if disclosed. Record incomplete status when writes have occurred but the operation cannot finish, and report any logging failure. Multi-file updates are not atomic and successful writes are not automatically rolled back.
-- Workflows run on request. Web changes require ingesting the source again; checks can detect local source file changes. Directory separation is not a filesystem sandbox. The agent's configuration and model service determine access and how content sent to a remote model is handled.
-
-## Documentation and contributions
+## Related documentation
 
 | Entry point | Purpose |
 | ----------- | ------- |
-| [SKILL.md](SKILL.md) | Task routing and core guardrails |
-| [Policy index](references/README.md) | Workflow rules |
-| [Synthesis policy](references/synthesis-policy.md) | Page criteria, deferred topics, and incremental review |
-| [Preflight](references/preflight.md) | Workspace, skill, knowledge base, and tool paths |
-| [Provenance and updates](references/provenance-policy.md) | Citations, source versions, and change propagation |
-| [Lint policy](references/lint-policy.md) | Diagnostics, reports, and safe repair scope |
-| [Review workflow](references/review-workflow.md) | Evidence grading, human confirmation, and review_quality.py quality audits |
-| [Page templates](templates/) | Generated page structures |
-| [AGENTS.md](AGENTS.md) | Repository development rules |
-| [Golden Sample](references/golden-sample.md) | Minimum workflow regressions |
+| [SKILL.md](SKILL.md) | Core guardrails and task routing |
+| [Policy index](references/README.md) | Detailed rules for ingestion, query, synthesis, and checks |
+| [Schema guide](references/schema.md) | Directory conventions, field constraints, and thresholds |
+| [OKF profile](references/okf-frontmatter.md) | Format versions, frontmatter profiles, and link boundaries |
+| [Upgrade and recovery](references/upgrade-policy.md), [Review workflow](references/review-workflow.md) | Upgrades, source authorization, and evidence reviews |
+| [CHANGELOG.md](CHANGELOG.md) | Version history |
+| [templates/](templates/) | Page templates |
+| [Development and release checks](docs/release-checks.md) | Release checks and local packaging/distribution guide |
+| [Golden Sample](references/golden-sample.md) | Minimum regression scenarios |
+| [AGENTS.md](AGENTS.md) | Repository development and formatting rules |
 
-Reproducible issues and focused pull requests are welcome. For changes, have the agent follow `AGENTS.md` and complete its consistency and regression checks.
+Reproducible issues and focused pull requests are welcome. Follow `AGENTS.md` for consistency checks and regressions when modifying this project.
 
 ## License
 
 This project is licensed under the [MIT License](LICENSE). This license applies to this project and does not automatically apply to user knowledge bases or third-party material.
-
-Ask the agent to “upgrade and run incremental checks”. It runs local read-only lint first, reports reused and pending claims and unexpected invalidation, then reviews affected claims only. Records are discovered at `<KB parent>/.llm-wiki-reviews/<SHA-256 of resolved absolute KB path>/reviews.json`; `--review-file` takes priority and supports legacy files. After real review, run `lint_wiki.py <KB> --review-file <completed.json> --save-reviews` to validate and merge completed records without replacing unaffected decisions. Missing or corrupt records require a workload report before semantic review. Never rewrite historical raw or generated.by for a version bump. See the [upgrade workflow](references/review-workflow.md#升级增量检查) for import, HTML screening and release checks.
-
-[Upgrade and recovery](references/upgrade-policy.md)
