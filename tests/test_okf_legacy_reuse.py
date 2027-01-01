@@ -51,7 +51,9 @@ class LegacyReuseTests(unittest.TestCase):
             reviews.write_text(json.dumps(data, ensure_ascii=False))
             self.assertIn('已有有效复核记录', self.command(old, 'lint_wiki.py', kb, '--review-file', str(reviews)))
             if version:
-                self.assertIn(checker_fingerprint(old / 'scripts'), [checker_fingerprint(), *compatible_review_rules(checker_fingerprint())])
+                rules = checker_fingerprint()
+                for record in data['records']:
+                    self.assertIn(record['rules'], {rules, *compatible_review_rules(rules)})
                 self.command(old, 'lint_wiki.py', kb, '--review-file', str(reviews), '--save-reviews')
                 original = snapshot(temp)
                 for args in [('人数',), ('--catalog',), ('--index-notes',)]:
@@ -93,7 +95,7 @@ class LegacyReuseTests(unittest.TestCase):
             return {record['rules'] for record in data['records']}
 
     def test_search_upgrade_reuses_reviews_in_both_formats(self):
-        for reference in ('4a28f73', '61ea124', 'ff33424'):
+        for reference in ('4a28f73', '61ea124', 'ff33424', '72a9f16'):
             for version in ('0.2', '0.3'):
                 with self.subTest(reference=reference, version=version):
                     self.exercise(reference, ROOT, version)

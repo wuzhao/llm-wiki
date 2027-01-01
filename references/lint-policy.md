@@ -13,7 +13,7 @@ OKF 0.3 导航链接仅在省略目录、完整清单无扫描错误且大小写
     [--fix] \
     [--dry-run] \
     [--strict-sources] \
-    [--review-file /path/to/reviews.json] \
+    [--review-file /path/to/reviews.json [--rebind-reviews]] \
     [--review-template /path/to/new-reviews.json] \
     [--save-reviews] \
     [--fail-on error|warning|any] \

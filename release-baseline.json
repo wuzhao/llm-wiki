@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "reviewed_version": "0.5.1",
+  "reviewed_version": "0.5.3",
   "historical_reference": "b25e9ee",
   "signals": {
     "evidence": "468e079e8cc5d7f053d24f79a4a2e09c1f90a05685596a62e00ec180e5bce951",
@@ -13,20 +13,23 @@
   "compatibility": {
     "evidence": {
       "from": "468e079e8cc5d7f053d24f79a4a2e09c1f90a05685596a62e00ec180e5bce951",
-      "to": "c3e715f1c7df27cb8797136427fa0e9572a1786e36fd6ab7e99201c0fd1796b6",
+      "to": "aa99b1f197647b19e377597da7c5c528788880f2a3ff5ff90c2071f8726572d3",
       "contract": "compatible-with-live-validation",
       "tests": [
         "tests/test_okf_legacy_reuse.py",
-        "tests/test_scan_scope.py"
+        "tests/test_reviews.py",
+        "tests/test_okf_runtime.py",
+        "tests/test_upgrade_safety.py"
       ]
     },
     "compatibility": {
       "from": "cb28725df0e00121b712a0123e4012e74e231f4045dc868f6c949ef23479862e",
-      "to": "b87b50ed018a913d451091de6c2d27353b6983933f574cc3ec43e4d1d099eb1b",
+      "to": "5add580c8396bb738e248f801c10b50a7f2845742de8d3f3de5e35cfab9e1dd6",
       "contract": "compatible-with-live-validation",
       "tests": [
         "tests/test_okf_legacy_reuse.py",
-        "tests/test_scan_scope.py"
+        "tests/test_upgrade_integration.py",
+        "tests/test_upgrade_safety.py"
       ]
     },
     "schema": {
@@ -41,11 +44,22 @@
     },
     "upgrade-format": {
       "from": "7fca878054b65f0fdde458a84b7ecf2efcd28da7c20f48d0a27225a1669aca37",
-      "to": "0702815feeacbfdb20e4d9bec47081d48fa78d1429dbb0fc8438527210a4df82",
+      "to": "ed64c751f3eafa08d7ac8a4042211f82ce803e720b69ce0352e6b46b1b78cc24",
       "contract": "compatible-with-live-validation",
       "tests": [
-        "tests/test_okf_legacy_reuse.py",
-        "tests/test_scan_scope.py"
+        "tests/test_upgrade.py",
+        "tests/test_upgrade_safety.py",
+        "tests/test_upgrade_integration.py"
+      ]
+    },
+    "review-format": {
+      "from": "5cf3507943978a7740e302fead46689da32ea9f463287cf47795767e09028a20",
+      "to": "ae335df14da0927ac64ce47f091e15d2a59b02338d803215a015b26a06d10512",
+      "contract": "compatible-with-live-validation",
+      "tests": [
+        "tests/test_upgrade_integration.py",
+        "tests/test_review_store.py",
+        "tests/test_upgrade_safety.py"
       ]
     }
   }

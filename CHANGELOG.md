@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.3
+
+- Preserve compatible reviews across upgrades, support explicit rebinding after moves and identify whole-file records that need migration.
+- Unify HTML extraction and dependency checks, scope acknowledgements to verified snapshots and protect affected writes.
+- Serialize local state updates, isolate upgrade checkpoints, validate backups and report installation mismatches.
+
 ## 0.5.2
 
 - Bound source-map, directory-entry and path-resolution caches to one read-only inventory.

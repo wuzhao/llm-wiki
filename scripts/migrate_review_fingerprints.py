@@ -9,7 +9,7 @@ import sys
 import tempfile
 
 from wiki_config import resolve_within
-from wiki_io import atomic_write_text
+from wiki_io import atomic_write_text, serialized_write
 from wiki_metadata import split_frontmatter
 from wiki_reviews import (compatible_review_rules, dependency_fingerprint, digest, legacy_review_rules,
                           load_reviews, review_id)
@@ -18,6 +18,17 @@ from wiki_reviews import (compatible_review_rules, dependency_fingerprint, diges
 # Last whole-file checker (c608c7f). Its exact aliases also used whole-file hashes.
 WHOLE_FILE_RULES = 'aeb49a5af430b2c978757b63b283c1407fa3f55b30629c3f8a634d579c0e3c9c'
 LOCATION = ('page', 'claim', 'kind', 'context', 'line')
+
+
+def whole_file_record(record, originals):
+    """Distinguish old identities from modern records using a compatible rule alias."""
+    if record.get('rules') not in {WHOLE_FILE_RULES, *compatible_review_rules(WHOLE_FILE_RULES)}:
+        return False
+    identity = {k: record.get(k) for k in (*LOCATION, 'dependencies', 'rules')}
+    deps = identity['dependencies']
+    return (digest(json.dumps(identity, ensure_ascii=False, sort_keys=True)) == record['id']
+            and bool(deps) and all(path in originals and digest(originals[path]) == expected
+                                   for path, expected in deps.items()))
 
 
 def rebind(kb, records, candidates):
@@ -60,6 +71,7 @@ def rebind(kb, records, candidates):
     return result
 
 
+@serialized_write
 def migrate(kb, path):
     from wiki_upgrade import guard
     guard(kb, write=True)

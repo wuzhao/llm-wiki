@@ -21,7 +21,7 @@ except ImportError as exc:
 
 from wiki_config import SchemaError, infer_document_type, load_schema, resolve_within, skill_version, validate_structure
 from wiki_io import checked_destination, create_unique_bytes, create_unique_text
-from html_markdown import ArticleTextParser
+from wiki_html import extract_html
 from wiki_metadata import body_sha256, content_sha256
 from wiki_sources import document_content_hash, raw_inventory, source_identity, source_locator
 
@@ -57,10 +57,7 @@ def fetch_url_content(url, limits, capture=None):
                        encoding=encoding or "utf-8-sig")
     if media_type not in {"text/html", "application/xhtml+xml"}:
         return text, ""
-    parser = ArticleTextParser(resolved_url)
-    parser.feed(text)
-    parser.close()
-    return parser.text(), "".join(parser.title).strip()
+    return extract_html(text, resolved_url)
 
 
 def read_file_content(path, max_bytes):

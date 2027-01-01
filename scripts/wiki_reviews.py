@@ -109,7 +109,10 @@ def review_id(identity, body_line):
 def load_reviews(path):
     if path is None:
         return []
-    data = json.loads(Path(path).read_text(encoding='utf-8'))
+    return validate_reviews(json.loads(Path(path).read_text(encoding='utf-8')))
+
+
+def validate_reviews(data):
     if not isinstance(data, dict) or data.get('version') != 1 or not isinstance(data.get('records'), list):
         raise ValueError('复核文件必须包含 version: 1 与 records 数组')
     seen = set()

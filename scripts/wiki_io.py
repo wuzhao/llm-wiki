@@ -1,11 +1,26 @@
 """File writes that preserve existing content on preparation failures."""
+import fcntl
 import os
 import stat
 import tempfile
-from pathlib import Path
 from dataclasses import dataclass
+from functools import wraps
+from pathlib import Path
 
 from wiki_config import SchemaError, resolve_within
+
+
+def serialized_write(function):
+    """Lock the stable KB directory across read, merge and atomic replacement."""
+    @wraps(function)
+    def locked(kb, *args, **kwargs):
+        fd = os.open(kb, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            return function(kb, *args, **kwargs)
+        finally:
+            os.close(fd)
+    return locked
 
 
 @dataclass

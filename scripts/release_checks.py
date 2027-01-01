@@ -13,7 +13,7 @@ def managed(root):
     return sorted(p.relative_to(root).as_posix() for pattern in
                   ('SKILL.md', 'requirements.txt', 'scripts/*.py', 'references/*.json',
                    'references/*.md', 'templates/*.md') for p in root.glob(pattern)
-                  if p.name != 'installation.json')
+                  if p.name != 'installation.json' and not p.name.startswith('._'))
 
 
 def installation_data(root):
@@ -25,8 +25,14 @@ def installation_data(root):
 
 def check_installation(root):
     actual = json.loads((root / 'references/installation.json').read_text())
-    if actual != installation_data(root):
-        raise ValueError('安装清单过期、缺漏或混装；请恢复完整安装')
+    expected = installation_data(root)
+    if actual != expected:
+        files = actual.get('files') if isinstance(actual, dict) else None
+        files = files if isinstance(files, dict) else {}
+        disk = expected['files']
+        changed = sorted(p for p in files.keys() | disk.keys() if files.get(p) != disk.get(p))
+        raise ValueError('安装清单过期、缺漏或混装，请恢复完整安装: ' +
+                         ', '.join(changed or ['references/installation.json']))
 
 
 def signals(root):

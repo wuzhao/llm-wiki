@@ -847,9 +847,12 @@ def main():
     parser.add_argument("--review-template", help="Export current review records as JSON outside the knowledge base")
     parser.add_argument("--fail-on", choices=("error", "warning", "any"),
                         help="Exit 1 when unresolved issues meet this severity threshold")
+    parser.add_argument("--rebind-reviews", action="store_true", help="Validate a moved library's original store, save only with --save-reviews")
     parser.add_argument("--save-reviews", action="store_true", help="Merge validated completed reviews into the per-library default store")
     parser.add_argument("--upgrade-repair", action="store_true", help="Explicit authorization to repair selected upgrade-affected files; requires --fix --lint-files")
     args = parser.parse_args()
+    if args.rebind_reviews and (not args.review_file or args.fix):
+        parser.error("--rebind-reviews requires --review-file and cannot be combined with --fix")
     if args.upgrade_repair and (not args.fix or not args.lint_files):
         parser.error("--upgrade-repair requires --fix --lint-files")
     from wiki_upgrade import guard
@@ -860,7 +863,14 @@ def main():
 
     try:
         review_path = Path(args.review_file) if args.review_file else default_review_path(args.kb_dir)
-        reviews = read_store(review_path, args.kb_dir) if args.review_file or review_path.exists() else []
+        if 'rules' not in initial_check:
+            reason = initial_check.get('reason', '缺少证据规则')
+            if args.review_template or args.rebind_reviews or args.review_file:
+                parser.error(reason)
+            print(f"安装检查未通过，跳过复核复用: {reason}", file=sys.stderr)
+            reviews = []
+        else:
+            reviews = read_store(review_path, args.kb_dir, rebind=args.rebind_reviews) if args.review_file or review_path.exists() else []
         review_location_notice = f"复核记录: {review_path}" + ("" if review_path.exists() else "（缺失，先报告待复核工作量）")
     except (OSError, ValueError) as exc:
         parser.error(f"无法读取复核记录: {exc}")
@@ -968,7 +978,14 @@ def main():
     plan, all_issues = plan_repairs(kb_dir, schema, markdown_files, target_index, snapshot,
                                     index_relative, repair_enabled, args.strict_sources, all_issues)
 
-    review_data, stale_reviews = annotate_reviews(all_issues, snapshot, reviews, initial_check['rules'])
+    if 'rules' in initial_check:
+        review_data, stale_reviews = annotate_reviews(all_issues, snapshot, reviews, initial_check['rules'])
+    else:
+        review_data, stale_reviews = {'records': []}, 0
+    if stale_reviews:
+        from migrate_review_fingerprints import whole_file_record
+        if any(whole_file_record(r, snapshot.originals) for r in reviews):
+            print(f"检测到旧整文件复核指纹，核对快照后运行 migrate_review_fingerprints.py '{kb_dir}' '{review_path}'", file=sys.stderr)
     if write_enabled:
         try:
             guard(kb_dir, write=True, paths=plan.replacements, repair=args.upgrade_repair)
@@ -979,10 +996,10 @@ def main():
             parser.error("保存须显式提供已完成复核的 --review-file，不能提交空模板")
         completed = [r for r in reviews if r["status"] != "pending"]
         validated = {r["id"] for r in review_data["records"] if r["status"] != "pending"}
-        if not completed or any(r["id"] not in validated for r in completed):
+        if not validated or (not args.rebind_reviews and any(r["id"] not in validated for r in completed)):
             parser.error("记录未找到、已失效或未完成复核，未保存；先检查原因与工作量")
         try:
-            print(f"已合并复核记录: {save_store(kb_dir, review_data['records'], [])}")
+            print(f"已合并复核记录: {save_store(kb_dir, review_data['records'], [], rebind=args.rebind_reviews)}")
         except (OSError, ValueError) as exc:
             parser.error(str(exc))
     result = build_report(all_issues, len(markdown_files), write_enabled, args.dry_run,

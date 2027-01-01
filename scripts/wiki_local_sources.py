@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from wiki_config import SchemaError, resolve_within
-from wiki_io import atomic_write_text
+from wiki_io import atomic_write_text, serialized_write
 from wiki_metadata import split_frontmatter
 
 PREFIX = 'urn:llm-wiki:source:'
@@ -77,12 +77,15 @@ def declared(metadata, uri):
         isinstance(item, dict) and item.get('resource') == uri for item in sources)
 
 
+@serialized_write
 def bind(kb, page, raw, *, renew=False):
     """Authorize only the requested source, after checking its declaration."""
     from wiki_upgrade import guard
     from okf_metadata import bundle_version
     page, raw = canonical(page, 'wiki'), canonical(raw, 'raw')
-    guard(kb, write=True, paths=[page, raw])
+    # Only this raw is being authorized. Unbound siblings must not prevent
+    # the first binding or renewal, neither of which edits the page.
+    guard(kb, write=True, paths=[raw])
     content = checked_path(kb, page, 'wiki').read_bytes()
     checked_path(kb, raw, 'raw')
     uri = source_uri(raw)
@@ -177,6 +180,7 @@ def list_grants(kb, page=None):
     return rows
 
 
+@serialized_write
 def preserve_repaired_grants(kb, plan):
     """Carry valid grants through lint's own title/type repairs only."""
     if not plan.replacements or not map_path(kb).exists():

@@ -57,11 +57,31 @@ class UpgradeIntegrationTests(unittest.TestCase):
             (kb / 'raw/a.md').write_text(page('source-material', '原文', '两人成功。'))
             changed = self.command(ROOT, 'lint_wiki.py', kb, '--review-file', str(file))
             self.assertIn('未复用', changed)
+            from wiki_review_store import default_review_path
+            store = default_review_path(kb)
+            saved = store.read_bytes()
             moved = temp / 'moved'
             kb.rename(moved)
             result = json.loads(self.command(ROOT, 'upgrade_check.py', moved, '--deep'))
             self.assertEqual(result['live_review']['status'], 'not-loaded')
             self.assertFalse(result['pending'])
+
+            args = [sys.executable, ROOT / 'scripts/lint_wiki.py', moved, '--review-file', store]
+            denied = subprocess.run(args, capture_output=True, text=True)
+            self.assertEqual(denied.returncode, 2)
+            self.assertIn('--rebind-reviews', denied.stderr)
+            denied = subprocess.run(args + ['--rebind-reviews', '--save-reviews'], capture_output=True)
+            self.assertEqual(denied.returncode, 2)
+            self.assertFalse(default_review_path(moved).exists())
+            (moved / 'raw/a.md').write_bytes(before['raw/a.md'])
+            flags = ['--review-file', store, '--rebind-reviews']
+            preview = self.command(ROOT, 'lint_wiki.py', moved, *flags)
+            self.assertIn('已有有效复核记录', preview)
+            self.assertFalse(default_review_path(moved).exists())
+            self.command(ROOT, 'lint_wiki.py', moved, *flags, '--save-reviews')
+            self.assertIn('已有有效复核记录', self.command(ROOT, 'lint_wiki.py', moved))
+            self.assertEqual(store.read_bytes(), saved)
+            self.assertEqual(json.loads(default_review_path(moved).read_text())['knowledge_base'], str(moved.resolve()))
 
     def test_staged_agent_compilation_conflict_alias_update_query_and_lint(self):
         with tempfile.TemporaryDirectory() as temp:

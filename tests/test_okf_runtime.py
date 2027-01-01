@@ -76,17 +76,17 @@ class RuntimeTests(unittest.TestCase):
             target = kb / relative
             target.write_text(page('source-summary', 'Summary', 'Evidence', sources=[{'resource': '../../raw/a.md'}], source_media_type='text/html', source_snapshot=raw))
             reads = []
-            original = Path.read_text
+            original = Path.read_bytes
             def read(path, *args, **kwargs):
                 if path == kb / raw:
                     reads.append(path)
                 return original(path, *args, **kwargs)
-            with patch.object(Path, 'read_text', read):
+            with patch.object(Path, 'read_bytes', read):
                 self.assertEqual(affected_writes(kb, [relative]), [])
             self.assertEqual(reads, [])
             target.write_text(page('source-summary', 'Summary', 'Evidence', sources=[{'resource': source_uri(raw)}]))
             self.command('bind_source.py', kb, relative, raw)
-            with patch.object(Path, 'read_text', read):
+            with patch.object(Path, 'read_bytes', read):
                 self.assertEqual(affected_writes(kb, [relative]), [])
             self.assertEqual(reads, [kb / raw])
 
@@ -240,7 +240,11 @@ class RuntimeTests(unittest.TestCase):
             # A safe repair must not revive a stale sibling grant.
             path.write_text(path.read_text().replace('title: "0o10"\n', ''))
             bind(kb, relative, a)
-            self.command('lint_wiki.py', kb, '--fix')
+            # The stale sibling leaves the impact unknown. A scoped repair can
+            # carry the valid grant but must not silently renew its sibling.
+            from wiki_upgrade import affected_writes
+            self.assertEqual(affected_writes(kb, [relative]), [relative])
+            self.command('lint_wiki.py', kb, '--fix', '--lint-files', relative, '--upgrade-repair')
             self.assertEqual(resolve_local(kb, relative, source_uri(a))['relative'], a)
             self.assertIsNone(resolve_local(kb, relative, source_uri(b))['relative'])
             (kb / a).unlink()

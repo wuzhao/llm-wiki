@@ -3,8 +3,8 @@ import hashlib
 import json
 from pathlib import Path
 
-from wiki_io import atomic_write_text
-from wiki_reviews import load_reviews
+from wiki_io import atomic_write_text, serialized_write
+from wiki_reviews import validate_reviews
 
 
 def default_review_path(kb):
@@ -13,15 +13,25 @@ def default_review_path(kb):
     return kb.parent / '.llm-wiki-reviews' / key / 'reviews.json'
 
 
-def read_store(path, kb):
+def read_store(path, kb, *, rebind=False):
     path = Path(path)
     data = json.loads(path.read_text(encoding='utf-8'))
-    if data.get('knowledge_base') not in (None, str(Path(kb).resolve())):
-        raise ValueError('复核记录属于其他知识库')
-    return load_reviews(path)
+    records = validate_reviews(data)
+    owner = data.get('knowledge_base')
+    target = str(Path(kb).resolve())
+    if rebind:
+        if not isinstance(owner, str) or not Path(owner).is_absolute() or owner == target:
+            raise ValueError('重绑须提供带原知识库绝对路径的搬迁前记录')
+        if path.is_symlink() or path.resolve().is_relative_to(target) or path.resolve() == default_review_path(kb).resolve():
+            raise ValueError('重绑须使用独立的库外原记录')
+        print(f'复核记录重绑校验: {owner} → {target}')
+    elif owner not in (None, target):
+        raise ValueError(f'复核记录属于其他知识库: {owner} → {target}，确认搬迁后加 --rebind-reviews')
+    return records
 
 
-def save_store(kb, records, previous):
+@serialized_write
+def save_store(kb, records, previous, *, rebind=False):
     from wiki_upgrade import guard
     guard(kb, write=True, paths=[r["page"] for r in records], operation="review-write")
     path = default_review_path(kb)
@@ -35,6 +45,9 @@ def save_store(kb, records, previous):
     # Pending candidates never overwrite a completed decision.
     for record in records:
         if record['status'] != 'pending':
+            if rebind and record['id'] in merged:
+                # A moved copy must not replace a decision made at the destination.
+                continue
             merged[record['id']] = record
     path.parent.mkdir(parents=True, exist_ok=True)
     atomic_write_text(path, json.dumps({'version': 1, 'knowledge_base': str(Path(kb).resolve()),
