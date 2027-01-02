@@ -172,7 +172,10 @@ class ProvenanceGraph:
                         self.drift_advice[path].add(f"{target} 的正文指纹已变化，已记录的引用片段未变（片段外或换行格式变化）")
                     elif not scoped:
                         self.drift[path].add(f"{target} 的正文指纹已变化（未记录引用片段，无法定位差异）")
-                current = self.latest.get(source_identity(document["metadata"], kb_dir)) if target in self.raw else None
+                identity = source_identity(document["metadata"], kb_dir) if target in self.raw else None
+                current = self.latest.get(identity)
+                if identity in self.latest and current is None:
+                    self.drift[path].add(f"{target} 同一来源存在版本冲突，请核对同步副本")
                 if current and current != target and document_content_hash(self.raw[current]) != document_content_hash(document):
                     self.drift[path].add(f"{target} 已有新版本 {current}")
                 target_date = self.generated_at(target)

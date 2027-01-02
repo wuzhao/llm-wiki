@@ -34,6 +34,15 @@ class ReviewTests(unittest.TestCase):
                       reviewed_at='2026-11-08T12:00:00Z', evidence=[{'path': 'raw/a.md', 'quote': 'one person succeeded'}])
         return state, record
 
+    def test_only_conflicted_dependencies_suspend_reuse(self):
+        state, record = self.approved()
+        for path, stale in [('raw/a.md', 1), ('raw/unrelated.md', 0), (None, 0)]:
+            _, findings = self.fixture()
+            state.conflicted_paths = {path} if path else set()
+            data, actual = annotate_reviews(findings, state, [record], 'rules-v1')
+            self.assertEqual(actual, stale)
+            self.assertEqual(data['records'][0]['status'], 'pending' if stale else 'supported')
+
     def test_export_is_pending_and_supported_unlocated_is_advisory(self):
         state, findings = self.fixture()
         data, stale = annotate_reviews(findings, state, [], 'rules-v1')
@@ -71,6 +80,10 @@ class ReviewTests(unittest.TestCase):
             path = Path(directory) / 'reviews.json'
             path.write_text(json.dumps({'version': 1, 'records': [approved]}))
             self.assertEqual(len(load_reviews(path)), 1)
+            for version in (True, 1.0, 2):
+                path.write_text(json.dumps({'version': version, 'records': [approved]}))
+                with self.assertRaises(ValueError):
+                    load_reviews(path)
             for field, value in [('reason', ''), ('reviewer', ''), ('reviewed_at', 'yesterday'),
                                  ('status', 'ignore'), ('evidence', []), ('evidence', [{'path': 'raw/a.md', 'quote': ''}])]:
                 record = copy.deepcopy(approved)

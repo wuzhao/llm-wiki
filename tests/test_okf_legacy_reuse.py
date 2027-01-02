@@ -64,6 +64,16 @@ class LegacyReuseTests(unittest.TestCase):
                 self.assertEqual(live['stale_or_out_of_scope'], 0)
                 self.assertEqual([d['status'] for d in live['diagnoses']], ['reused'] * len(data['records']))
                 self.assertEqual(snapshot(temp), original)
+                if reference == 'e318c19':
+                    args = ('--apply', '--authorized')
+                    upgraded = json.loads(self.command(candidate, 'upgrade_check.py', kb, *args))
+                    self.assertEqual(upgraded['receipt']['format'], 1)
+                    self.assertNotIn('installation', upgraded['receipt'])
+                    self.assertEqual(upgraded['live_review']['stale_or_out_of_scope'], 0)
+                    stable = snapshot(temp)
+                    self.command(candidate, 'upgrade_check.py', kb, *args)
+                    self.assertEqual(snapshot(temp), stable)
+                    self.assertIn('已有有效复核记录', self.command(candidate, 'lint_wiki.py', kb))
             before = snapshot(kb)
             output = self.command(candidate, 'lint_wiki.py', kb, '--review-file', str(reviews))
             self.assertIn('已有有效复核记录', output)
@@ -95,7 +105,7 @@ class LegacyReuseTests(unittest.TestCase):
             return {record['rules'] for record in data['records']}
 
     def test_search_upgrade_reuses_reviews_in_both_formats(self):
-        for reference in ('4a28f73', '61ea124', 'ff33424', '72a9f16'):
+        for reference in ('4a28f73', '61ea124', 'ff33424', '72a9f16', 'e318c19'):
             for version in ('0.2', '0.3'):
                 with self.subTest(reference=reference, version=version):
                     self.exercise(reference, ROOT, version)

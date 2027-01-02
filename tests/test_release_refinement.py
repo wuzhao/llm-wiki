@@ -46,6 +46,22 @@ class ReleaseRefinementTests(unittest.TestCase):
         with self.assertRaises(OSError):
             check_installation(self.root)
 
+    def test_excluded_code_still_requires_release_review(self):
+        for name, signal in [('okf_check', 'source-access'), ('wiki_upgrade', 'upgrade-format')]:
+            path = self.root / f'scripts/{name}.py'
+            original = path.read_text()
+            path.write_text(original + '\nUNUSED = 1\n')
+            self.refresh()
+            self.assertEqual(check_release(self.root), ['未审核发布信号: ' + signal])
+            path.write_text(original)
+
+    def test_compatibility_claim_requires_previous_fingerprint(self):
+        path = self.root / 'references/review-compatibility.json'
+        mapping = json.loads(path.read_text())
+        mapping.pop(signals(self.root)['evidence'])
+        path.write_text(json.dumps(mapping))
+        self.assertIn('声明兼容但未登记上一版证据指纹', check_release(self.root))
+
     def test_exact_compatibility_registration(self):
         target = self.root / 'scripts/html_markdown.py'
         target.write_text(target.read_text() + '\nNEW_SIGNAL = 1\n')

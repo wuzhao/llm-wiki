@@ -104,7 +104,9 @@ def accepted_diffs(step):
             if row.get('status') == 'acknowledged'}
 
 
-def scan_html(base, previous, confirm=()):
+def scan_html(base, previous, confirm=(), conflicts=None):
+    from wiki_sources import latest_sources
+    inventory = {}
     accepted = accepted_diffs(previous)
     cache = {r['path']: r for r in previous.get('details', [])}
     rows, metadata, errors = {}, {}, {}
@@ -120,6 +122,8 @@ def scan_html(base, previous, confirm=()):
             _, meta, body, error = split_frontmatter(raw.decode('utf-8'))
             if error and error != '缺少 YAML frontmatter':
                 raise ValueError(error)
+            # Reuse this scan for sync diagnostics without retaining raw bodies.
+            inventory[relative] = {'metadata': meta, 'body': hashlib.sha256(body.encode()).digest()}
             if not is_html(meta):
                 continue
             metadata[relative] = meta
@@ -127,11 +131,13 @@ def scan_html(base, previous, confirm=()):
         except (OSError, ValueError, RuntimeError) as exc:
             errors[relative] = str(exc)
     # A verified successor can retire an unused extraction, never a broken original.
+    latest = latest_sources(inventory, base, conflicts)
     retired = set()
     for relative, meta in metadata.items():
         old = meta.get('supersedes')
         if (isinstance(old, str) and old in metadata and rows[old]['status'] == 'difference'
                 and rows[relative]['status'] == 'verified' and meta.get('source_id')
+                and isinstance(meta['source_id'], str) and latest.get(meta['source_id'])
                 and meta['source_id'] == metadata[old].get('source_id')
                 and type(meta.get('source_version')) is int and type(metadata[old].get('source_version')) is int
                 and meta['source_version'] > metadata[old]['source_version']):

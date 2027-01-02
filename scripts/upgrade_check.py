@@ -9,7 +9,8 @@ from pathlib import Path
 from wiki_config import load_schema, validate_structure
 from wiki_html import scan_html
 from wiki_io import atomic_write_text, serialized_write
-from wiki_upgrade import digest, inspect, installation, ordered_steps, step_definition, system_path, write_receipt
+from wiki_upgrade import (check_format, digest, inspect, installation, ordered_steps,
+                          read_receipt, step_definition, system_path, write_receipt)
 
 
 def evidence_check(kb, scope=None):
@@ -17,16 +18,18 @@ def evidence_check(kb, scope=None):
     base = Path(kb).resolve()
     html, scan_errors = [], {}
     if scope != 'reviews':
-        receipt = system_path(base, 'upgrade-state.json')
-        state = json.loads(receipt.read_text()) if receipt.exists() else {}
+        state = read_receipt(base)
         html, scan_errors = scan_html(base, state.get('steps', {}).get('historical-html', {}))
-    review = {'status': 'not-loaded', 'path': str(default_review_path(base)),
+    review = {'status': 'not-loaded',
               'next': 'Locate external reviews.json; run lint_wiki.py KB --review-file FILE, add --rebind-reviews for a moved store'}
-    if scope != 'html' and Path(review['path']).exists():
+    if scope != 'html':
         try:
-            records = read_store(review['path'], base)
-            review.update(status='loaded-not-validated', records=len(records),
-                          next='Run lint_wiki.py KB --review-file FILE; validity is checked live, never stored')
+            path = default_review_path(base)
+            review['path'] = str(path)
+            if path.exists():
+                records = read_store(path, base)
+                review.update(status='loaded-not-validated', records=len(records),
+                              next='Run lint_wiki.py KB --review-file FILE; validity is checked live, never stored')
         except (OSError, ValueError) as exc:
             review.update(status='read-failed', reason=str(exc))
     review_pending = False
@@ -77,7 +80,7 @@ def evidence_check(kb, scope=None):
     return results, pending
 
 
-def deep_check(kb, checkpoint=None, confirm=()):
+def deep_check(kb, checkpoint=None, confirm=(), conflicts=None):
     missing = validate_structure(kb, load_schema(), upgrade_notice=False)
     if missing:
         raise ValueError('迁移前提失败: ' + ', '.join(missing))
@@ -85,8 +88,9 @@ def deep_check(kb, checkpoint=None, confirm=()):
     base = Path(kb).resolve()
     steps = ordered_steps()
     results, pending = {}, []
-    receipt_path = system_path(kb, 'upgrade-state.json')
-    old = json.loads(receipt_path.read_text()) if receipt_path.exists() else {}
+    from wiki_local_sources import load_map
+    load_map(kb)  # Validate even if no reviews or pages currently use a grant.
+    old = read_receipt(kb)
     for index, step in enumerate(steps):
         previous = old.get('steps', {}).get(step['id'], {})
         if step['scope'] == 'html':
@@ -100,7 +104,7 @@ def deep_check(kb, checkpoint=None, confirm=()):
                     cache = {**previous, 'details': [*previous.get('details', []), *verified]}
                 except (ValueError, KeyError, TypeError, AttributeError):
                     pass  # A damaged checkpoint is disposable.
-            rows, errors = scan_html(base, cache, confirm)
+            rows, errors = scan_html(base, cache, confirm, conflicts)
             relevant = {'rows': rows, 'scan-errors': errors}
         elif step['scope'] == 'reviews':
             # Library-level contract; record validity is always checked live by lint.
@@ -139,13 +143,20 @@ def deep_check(kb, checkpoint=None, confirm=()):
 
 def inputs(kb):
     base = Path(kb).resolve()
-    return {str(p.relative_to(base)): digest(p) for folder in ('raw', 'wiki')
-            for p in (base / folder).rglob('*') if p.is_file() and not p.is_symlink()}
+    values = {str(p.relative_to(base)): digest(p) for folder in ('raw', 'wiki')
+              for p in (base / folder).rglob('*') if not p.is_symlink() and p.is_file()
+              and p.name != '.DS_Store' and not p.name.startswith('._')}
+    for name in ('local-sources.json', 'upgrade-state.json'):
+        path = system_path(kb, name)
+        if path.exists():
+            values[name] = digest(path)
+    return values
 
 
 def validate_backup(state, installed):
     """Only completed receipts from known migration contracts can be restored."""
-    version = state.get('completed_version') if isinstance(state, dict) else None
+    check_format(state, 'upgrade-state.pre-upgrade.json')
+    version = state.get('completed_version')
     if (not isinstance(version, str) or not re.fullmatch(r'\d+\.\d+\.\d+', version)
             or version != state.get('installed_version') or state.get('pending') != []
             or tuple(map(int, version.split('.'))) > tuple(map(int, installed.split('.')))):
@@ -182,40 +193,61 @@ def validate_backup(state, installed):
 
 def restore(kb, source):
     current = installation()
+    # A validated backup can repair corrupt JSON but cannot replace a future format.
+    live = system_path(kb, 'upgrade-state.json')
+    if live.exists():
+        try:
+            state = json.loads(live.read_text(encoding='utf-8'))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            state = {}
+        if isinstance(state, dict):
+            check_format(state, live.name)
     backup = system_path(kb, 'upgrade-state.pre-upgrade.json')
     if Path(source).is_symlink() or Path(source).resolve() != backup:
         raise ValueError('只允许恢复本库的升级前备份')
     text = backup.read_text(encoding='utf-8')
     validate_backup(json.loads(text), current['installed_version'])
-    atomic_write_text(system_path(kb, 'upgrade-state.json'), text)
+    atomic_write_text(live, text)
 
 
 def execute(kb, args, result):
     missing = validate_structure(kb, load_schema(), upgrade_notice=False)
     if missing:
         raise ValueError('结构缺失: ' + ', '.join(missing))
+    if args.restore_state and result.get('sync_conflicts'):
+        raise ValueError(result['reason'])
     if args.restore_state:
         restore(kb, args.restore_state)
         result.clear()
         result.update(inspect(kb))
     if args.apply and result['blocked_operations']:
-        raise ValueError('先恢复完整兼容安装')
+        raise ValueError(result.get('reason', '先恢复完整兼容安装'))
     if args.deep or args.apply:
         before = inputs(kb) if args.apply else None
         progress = system_path(kb, 'upgrade-progress.json', create=args.apply)
 
+        if args.apply and progress.exists():
+            try:
+                saved = json.loads(progress.read_text())
+            except ValueError:
+                saved = {}  # Invalid scratch data can be regenerated.
+            if isinstance(saved, dict):
+                check_format(saved, progress.name)
+
         def checkpoint(steps, pending):
-            data = {'steps': steps, 'pending': pending + ['input-validation']}
+            data = {'format': 1, 'steps': steps, 'pending': pending + ['input-validation']}
             atomic_write_text(progress, json.dumps(data, ensure_ascii=False, indent=2) + '\n')
 
-        results, pending = deep_check(kb, checkpoint if args.apply else None, args.accept_html_diff)
+        result['source_conflicts'] = {}
+        results, pending = deep_check(kb, checkpoint if args.apply else None, args.accept_html_diff,
+                                      result['source_conflicts'])
         result['live_review'] = evidence_check(kb, 'reviews')[0]['review-reuse']
         result.update(steps=results, pending=pending)
         result['blocked_scopes'] = [{'operation': 'content-write', 'dependency': row['path']}
             for row in results['historical-html']['details']
             if row['status'] in ('difference', 'missing-material', 'scan-error')]
         if args.apply:
-            if before != inputs(kb):
+            if inspect(kb)['blocked_operations'] or before != inputs(kb):
                 raise ValueError('升级检查期间输入已改变，未写入正式回执')
             path = system_path(kb, 'upgrade-state.json')
             backup = system_path(kb, 'upgrade-state.pre-upgrade.json')

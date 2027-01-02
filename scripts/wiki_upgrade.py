@@ -33,6 +33,33 @@ def system_path(kb, name, create=False):
     return path
 
 
+def sync_copies(path):
+    """Recognize common sync suffixes without matching our own backups."""
+    if not path.parent.is_dir():
+        return []
+    pattern = re.compile(re.escape(path.stem) + r'(?: [0-9]+| \(.+\)|[. -](?:sync-conflict|conflicted copy).*)'
+                         + re.escape(path.suffix) + '$', re.I)
+    return sorted(p.name for p in path.parent.iterdir() if pattern.fullmatch(p.name))
+
+
+def check_format(data, name):
+    # Unversioned state predates format 1. Never guess a declared version.
+    if not isinstance(data, dict):
+        raise SchemaError(f'{name} 结构无效')
+    version = data.get('format', 1)
+    if type(version) is not int or version != 1:
+        raise SchemaError(f'{name} 不支持的格式版本 {version!r}，请统一设备上的技能版本')
+
+
+def read_receipt(kb):
+    path = system_path(kb, 'upgrade-state.json')
+    state = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+    check_format(state, path.name)
+    if not isinstance(state.get('steps', {}), dict):
+        raise SchemaError('升级回执结构无效')
+    return state
+
+
 def installed_rules(manifest_hash):
     return checker_fingerprint()
 
@@ -61,10 +88,12 @@ def inspect(kb):
               'next': 'Run upgrade_check.py KB --deep for a read-only preview'}
     try:
         result.update(installation())
-        path = system_path(kb, 'upgrade-state.json')
-        state = json.loads(path.read_text()) if path.exists() else {}
-        if not isinstance(state, dict) or not isinstance(state.get('steps', {}), dict):
-            raise SchemaError('升级回执结构无效')
+        conflicts = [copy for name in ('upgrade-state.json', 'local-sources.json')
+                     for copy in sync_copies(system_path(kb, name))]
+        if conflicts:
+            result['sync_conflicts'] = conflicts
+            raise SchemaError('发现系统文件同步冲突，请先核对并移出冲突副本: ' + ', '.join(conflicts))
+        state = read_receipt(kb)
         result['baseline'] = state.get('completed_version', 'unknown')
         if (not isinstance(result['baseline'], str) or
                 result['baseline'] != 'unknown' and not re.fullmatch(r'\d+\.\d+\.\d+', result['baseline'])):
@@ -99,6 +128,12 @@ def guard(kb, write=False, paths=(), operation="content-write", repair=False):
         print('llm-wiki: upgrade diagnostics available: upgrade_check.py KB --deep', file=sys.stderr)
     if write and 'write' in result['blocked_operations']:
         raise SchemaError(result.get('reason', '升级阻断写入'))
+    if write:
+        from wiki_local_sources import load_map
+        try:
+            load_map(kb)
+        except OSError as exc:
+            raise SchemaError(f'本地来源映射无法读取: {exc}') from exc
     if write and paths:
         affected = affected_writes(kb, paths, operation)
         result['affected_writes'] = affected
@@ -117,8 +152,9 @@ def write_receipt(kb, results, pending):
     """Caller holds the KB lock across all upgrade steps."""
     current = installation()
     path = system_path(kb, 'upgrade-state.json', create=True)
-    old = json.loads(path.read_text()) if path.exists() else {}
-    state = {**current, 'completed_version': old.get('completed_version', 'unknown'),
+    old = read_receipt(kb)
+    current.pop('installation', None)
+    state = {'format': 1, **current, 'completed_version': old.get('completed_version', 'unknown'),
              'steps': {key: {k: v for k, v in value.items() if k != 'applicable'} if isinstance(value, dict) else value
                        for key, value in results.items()}, 'pending': pending}
     if not pending:
@@ -168,8 +204,7 @@ def affected_writes(kb, paths, operation='content-write'):
     if not any(operation in step['blocks'] for step in ordered_steps()):
         return []
     index = build_target_index(base, load_schema())
-    state = system_path(base, 'upgrade-state.json')
-    receipt = json.loads(state.read_text()) if state.exists() else {}
+    receipt = read_receipt(base)
     accepted = accepted_diffs(receipt.get('steps', {}).get('historical-html', {}))
     parser_id = parser_fingerprint()
 

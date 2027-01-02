@@ -215,3 +215,152 @@ class UpgradeSafetyTests(unittest.TestCase):
                 self.assertIn('已有有效复核记录', self.cli('lint_wiki').stdout)
                 raw.write_text(page('source-material', '原文', 'two people succeeded'))
                 self.assertIn('未复用', self.cli('lint_wiki').stdout)
+
+    def test_future_formats_never_overwrite_live_state_or_backup(self):
+        initialize_modern(self.kb)
+        original = json.loads(self.state.read_text())
+        self.assertEqual(original['format'], 1)
+        self.assertNotIn('installation', original)
+        self.backup.write_bytes(self.state.read_bytes())
+        for version in (2, '1', None, True, 1.0):
+            self.state.write_text(json.dumps({**original, 'format': version}))
+            before = snapshot(self.kb)
+            self.assertIn('格式版本', self.apply(code=1)['reason'])
+            self.cli('upgrade_check', '--restore-state', self.backup, '--authorized', code=1)
+            self.assertEqual(snapshot(self.kb), before)
+        self.state.write_text('{')
+        self.cli('upgrade_check', '--restore-state', self.backup, '--authorized')
+        self.assertEqual(self.state.read_bytes(), self.backup.read_bytes())
+        self.backup.write_text(json.dumps({**original, 'format': 2}))
+        before = snapshot(self.kb)
+        self.cli('upgrade_check', '--restore-state', self.backup, '--authorized', code=1)
+        self.assertEqual(snapshot(self.kb), before)
+        progress = self.state.with_name('upgrade-progress.json')
+        progress.write_text('{"format": 2}')
+        self.assertIn('格式版本', self.apply(code=1)['error'])
+        self.assertEqual(progress.read_text(), '{"format": 2}')
+
+    def test_legacy_grants_migrate_only_on_write_and_reject_future_formats(self):
+        from wiki_local_sources import map_path
+        initialize_modern(self.kb)
+        raw = 'raw/a.md'
+        (self.kb / raw).write_text(page('source-material', 'A', 'Original'))
+        self.cite(source_uri(raw))
+        bind(self.kb, self.summary, raw)
+        path = map_path(self.kb)
+        entries = json.loads(path.read_text())
+        self.assertEqual(entries[self.summary].pop('format'), 1)
+        path.write_text(json.dumps(entries))
+        legacy = path.read_bytes()
+        self.assertFalse(self.apply()['pending'])
+        self.assertEqual(path.read_bytes(), legacy)
+        bind(self.kb, self.summary, raw, renew=True)
+        entries[self.summary]['format'] = 1
+        self.assertEqual(json.loads(path.read_text()), entries)
+        from wiki_local_sources import resolve_local
+        copy = path.with_name('local-sources 2.json')
+        copy.write_text('{}')
+        self.assertIn('同步冲突', resolve_local(self.kb, self.summary, source_uri(raw))['grant_error'])
+        copy.unlink()
+        self.assertEqual(resolve_local(self.kb, self.summary, source_uri(raw))['relative'], raw)
+        for version in (False, 2):
+            entries[self.summary]['format'] = version
+            path.write_text(json.dumps(entries))
+            before = snapshot(self.kb)
+            with self.assertRaisesRegex(ValueError, '格式版本'):
+                bind(self.kb, self.summary, raw)
+            self.assertIn('格式版本', self.apply(code=1)['error'])
+            self.assertEqual(snapshot(self.kb), before)
+
+    def test_sync_conflicts_and_macos_metadata(self):
+        from upgrade_check import inputs
+        initialize_modern(self.kb)
+        old = inputs(self.kb)
+        for name in ('raw/.DS_Store', 'wiki/._index.md'):
+            (self.kb / name).write_bytes(b'finder')
+        self.assertEqual(inputs(self.kb), old)
+        self.backup.write_bytes(self.state.read_bytes())
+        self.assertFalse(self.apply()['pending'])
+        for name in ('upgrade-state 2.json', 'local-sources (Mac conflicted copy).json',
+                     'upgrade-state.sync-conflict-20260101.json'):
+            path = self.state.with_name(name)
+            path.write_text('{}')
+            before = snapshot(self.kb)
+            self.assertEqual(self.apply(code=1)['sync_conflicts'], [name])
+            self.cli('upgrade_check', '--restore-state', self.backup, '--authorized', code=1)
+            self.assertEqual(snapshot(self.kb), before)
+            path.unlink()
+        reviews = default_review_path(self.kb)
+        reviews.parent.mkdir(parents=True)
+        reviews.with_name('reviews 2.json').write_text('{}')
+        with self.assertRaisesRegex(ValueError, '复核同步冲突'):
+            save_store(self.kb, [], [])
+        self.assertFalse(reviews.exists())
+        diagnostic = json.loads(self.cli('upgrade_check', '--deep').stdout)
+        self.assertEqual(diagnostic['live_review']['status'], 'read-failed')
+        self.assertIn('同步冲突', diagnostic['live_review']['reason'])
+
+    def test_tied_legacy_snapshots_need_an_unambiguous_chain(self):
+        from wiki_sources import latest_sources
+        def raw(body, **meta):
+            return {'metadata': {'source_id': 'old', **meta}, 'body': body}
+        docs = {'a': raw('old'), 'b': raw('next', supersedes='a'), 'c': raw('new', supersedes='b')}
+        self.assertEqual(latest_sources(docs, self.kb)['old'], 'c')
+        for change in ({'a': raw('loop', supersedes='c')}, {'c': raw('fork', supersedes='a')},
+                       {'c': raw('other', supersedes='different-id')}):
+            self.assertIsNone(latest_sources({**docs, **change}, self.kb)['old'])
+
+    def test_divergent_source_heads_do_not_follow_local_mtime(self):
+        import os
+        from wiki_sources import raw_inventory
+        from wiki_config import load_schema
+        initialize_kb(self.kb)
+        a, b = self.kb / 'raw/a.md', self.kb / 'raw/b.md'
+        a.write_text(page('source-material', 'A', 'first', source_id='fork', source_version=2))
+        b.write_bytes(a.read_bytes())
+        for path in (a, b):
+            os.utime(path, (100, 100))
+            self.assertEqual(raw_inventory(self.kb, load_schema())[1]['fork'], 'raw/a.md')
+        b.write_text(page('source-material', 'B', 'second', source_id='fork', source_version=2,
+                          timestamp='2027-01-01T10:00:00Z'))
+        self.cite('../../raw/a.md')
+        before = snapshot(self.kb)
+        result = json.loads(self.cli('upgrade_check', '--deep').stdout)
+        self.assertEqual(result['source_conflicts'], {'fork': ['raw/a.md', 'raw/b.md']})
+        self.assertIn('版本冲突', self.cli('lint_wiki', '--details', '--lint-files', self.summary).stdout)
+        args = ('--text', 'new', '--title', 'test', '--source-id')
+        self.assertIn('版本冲突', self.cli('ingest_raw', *args, 'fork', code=2).stderr)
+        self.assertEqual(before, snapshot(self.kb))
+        self.cli('lint_wiki', '--fix')
+        self.cli('ingest_raw', *args, 'independent')
+        for path in (a, b):
+            self.assertEqual(path.read_bytes(), before[path.relative_to(self.kb).as_posix()])
+
+    def test_unicode_aliases_require_the_same_physical_library_and_entry(self):
+        import unicodedata
+        from okf_check import resolve_path
+        import test_reviews
+        a = self.root / 'Café'
+        b = self.root / unicodedata.normalize('NFD', a.name)
+        a.mkdir()
+        _, record = test_reviews.ReviewTests().approved()
+        store = save_store(a, [record], [])
+        if b.exists() and b.samefile(a):
+            self.assertEqual(default_review_path(b), store)
+            self.assertEqual(read_store(store, b), [record])
+        else:
+            b.mkdir()
+            self.assertNotEqual(default_review_path(b), store)
+            with self.assertRaisesRegex(ValueError, '其他知识库'):
+                read_store(store, b)
+        target = a / 'Café.md'
+        target.write_text('evidence')
+        other = a / unicodedata.normalize('NFD', target.name)
+        if other.exists():
+            for spelling in (target.name, other.name):
+                self.assertTrue(resolve_path(a, a / 'index.md', spelling).samefile(target))
+        else:
+            with self.assertRaises(ValueError):
+                resolve_path(a, a / 'index.md', other.name)
+        with self.assertRaises(ValueError):
+            resolve_path(a, a / 'index.md', 'CAFÉ.md')

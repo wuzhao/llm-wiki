@@ -2,6 +2,7 @@
 """Read-only OKF 0.3 adaptation preview; never authorize local evidence access."""
 import argparse
 import json
+import unicodedata
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -48,7 +49,13 @@ def resolve_path(bundle_root, page, value, *, directory_entries=None):
                 if isinstance(entries, OSError):
                     raise entries
             if part not in entries:
-                raise ValueError('missing target or case mismatch')
+                # APFS may enumerate NFC names in NFD spelling. Only accept an
+                # equivalent directory entry if this filesystem resolves it too.
+                matches = [name for name in entries if unicodedata.normalize('NFC', name)
+                           == unicodedata.normalize('NFC', part)]
+                if len(matches) != 1 or not (current / part).exists() or not (current / part).samefile(current / matches[0]):
+                    raise ValueError('missing target or case mismatch')
+                part = matches[0]
         current /= part
         if not current.resolve().is_relative_to(root):
             raise ValueError('symlink escapes bundle')

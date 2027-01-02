@@ -79,6 +79,10 @@ def check_project(root):
     version = version.get("version") if isinstance(version, dict) else None
     if not isinstance(version, str) or not re.fullmatch(r"\d+\.\d+\.\d+", version):
         errors.append("SKILL.md metadata.version 必须为 x.y.z")
+    for name in ('README.md', 'README.en.md'):
+        path = root / name
+        if not path.is_file() or f'/badge/version-{version}-blue.svg' not in path.read_text(encoding="utf-8"):
+            errors.append(f"{name} 版本徽章与 SKILL.md 不一致")
     try:
         from wiki_upgrade import load_manifest
         migrations = load_manifest(root)

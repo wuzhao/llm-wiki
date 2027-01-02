@@ -23,7 +23,7 @@ class ProjectChecksTests(unittest.TestCase):
             skill = root / 'SKILL.md'
             skill.write_text(skill.read_text().replace('## 5 条护栏', '## 6 条护栏'))
             errors = '\n'.join(check_project(root))
-            for expected in ('本地文档断链', '换行符', '阈值', '护栏标题'):
+            for expected in ('本地文档断链', '换行符', '阈值', '护栏标题', 'README.md 版本徽章'):
                 self.assertIn(expected, errors)
 
     def test_markdown_style_checks_prose_but_not_code_yaml_or_examples(self):

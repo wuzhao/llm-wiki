@@ -150,7 +150,21 @@ def raw_inventory(kb_dir, schema):
     return documents, latest, errors
 
 
-def latest_sources(documents, kb_dir):
+def legacy_head(paths, documents):
+    """Only trust a single, complete supersedes chain within a tied legacy group."""
+    previous = {p: documents[p]['metadata'].get('supersedes') for p in paths}
+    parents = {p for p in previous.values() if isinstance(p, str)}
+    tips = previous.keys() - parents
+    if len(tips) != 1:
+        return None
+    tip = current = next(iter(tips))
+    while isinstance(current, str) and current in previous:
+        current = previous.pop(current)
+    return tip if not previous and current not in paths else None
+
+
+def latest_sources(documents, kb_dir, conflicts=None):
+    """Return None for a fork, never resolve one by local file timestamps."""
     groups = defaultdict(list)
     for relative, document in documents.items():
         identity = source_identity(document["metadata"], kb_dir)
@@ -163,9 +177,30 @@ def latest_sources(documents, kb_dir):
         version = metadata.get("source_version", 0)
         if not isinstance(version, int) or isinstance(version, bool):
             version = 0
-        return (version, parse_datetime(metadata.get("timestamp")) or oldest,
-                document["path"].stat().st_mtime_ns, relative)
-    return {identity: max(paths, key=rank) for identity, paths in groups.items()}
+        # Devices may have different clocks and filesystem modification times.
+        return (version, oldest if version > 0 else parse_datetime(metadata.get("timestamp")) or oldest)
+
+    result = {}
+    for identity, paths in groups.items():
+        if len(paths) == 1:
+            result[identity] = paths[0]
+            continue
+        ranks = {p: rank(p) for p in paths}
+        best = max(ranks.values())
+        heads = sorted(p for p in paths if ranks[p] == best)
+        if best[0] == 0 and len(heads) > 1:
+            successor = legacy_head(heads, documents)
+            if successor:
+                result[identity] = successor
+                continue
+        first = documents[heads[0]]
+        # Equal snapshots are interchangeable. Divergent heads need a decision.
+        result[identity] = heads[0] if all(
+            documents[p]["metadata"] == first["metadata"] and documents[p]["body"] == first["body"]
+            for p in heads[1:]) else None
+        if result[identity] is None and conflicts is not None:
+            conflicts[identity] = heads
+    return result
 
 
 def document_content_hash(document):

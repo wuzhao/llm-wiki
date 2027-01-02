@@ -16,6 +16,7 @@ class WikiSnapshot:
     originals: dict = field(default_factory=dict)
     parsed: dict = field(default_factory=dict)
     version: str = "0.2"
+    conflicted_paths: set = field(default_factory=set)
 
     def parse(self, content, relative="wiki/index.md"):
         """Cache exact text per scan, returning isolated mutable metadata."""

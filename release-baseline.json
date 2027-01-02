@@ -1,50 +1,40 @@
 {
   "format": 1,
-  "reviewed_version": "0.5.3",
-  "historical_reference": "b25e9ee",
+  "reviewed_version": "0.5.4",
+  "historical_reference": "e318c19",
   "signals": {
-    "evidence": "468e079e8cc5d7f053d24f79a4a2e09c1f90a05685596a62e00ec180e5bce951",
-    "compatibility": "cb28725df0e00121b712a0123e4012e74e231f4045dc868f6c949ef23479862e",
-    "schema": "5fd334875cb8f1c68a6d6b2f142d28518048861b6d28fbc3488e48523f1999f3",
-    "review-format": "5cf3507943978a7740e302fead46689da32ea9f463287cf47795767e09028a20",
-    "upgrade-format": "7fca878054b65f0fdde458a84b7ecf2efcd28da7c20f48d0a27225a1669aca37",
-    "html": "f00759950e5481f0c8178cde15bb8ee37cb63ed9c322a71212ed0ae92f49e0a9"
+    "compatibility": "5add580c8396bb738e248f801c10b50a7f2845742de8d3f3de5e35cfab9e1dd6",
+    "schema": "beba7d1e09b751f44fbf7fed87716f326291143780310b584f1d317e7a36b152",
+    "review-format": "ae335df14da0927ac64ce47f091e15d2a59b02338d803215a015b26a06d10512",
+    "upgrade-format": "a310a17ddf4c4e907d03d9b8296c2e4936c51f0a2882c06a1d6cf35ae2bbbba5",
+    "source-access": "dfb666761b7d479d0bce8f3791d21f70f87a0f3df6fedb03c6f3e48817296d33",
+    "html": "f00759950e5481f0c8178cde15bb8ee37cb63ed9c322a71212ed0ae92f49e0a9",
+    "evidence": "aa99b1f197647b19e377597da7c5c528788880f2a3ff5ff90c2071f8726572d3"
   },
   "compatibility": {
-    "evidence": {
-      "from": "468e079e8cc5d7f053d24f79a4a2e09c1f90a05685596a62e00ec180e5bce951",
-      "to": "aa99b1f197647b19e377597da7c5c528788880f2a3ff5ff90c2071f8726572d3",
+    "compatibility": {
+      "from": "5add580c8396bb738e248f801c10b50a7f2845742de8d3f3de5e35cfab9e1dd6",
+      "to": "6e35c6088d28a787c9c92bf09870285751877c54e50abb496fcf44f7bbb97a41",
       "contract": "compatible-with-live-validation",
       "tests": [
         "tests/test_okf_legacy_reuse.py",
-        "tests/test_reviews.py",
-        "tests/test_okf_runtime.py",
-        "tests/test_upgrade_safety.py"
+        "tests/test_upgrade_safety.py",
+        "tests/test_release_refinement.py"
       ]
     },
-    "compatibility": {
-      "from": "cb28725df0e00121b712a0123e4012e74e231f4045dc868f6c949ef23479862e",
-      "to": "5add580c8396bb738e248f801c10b50a7f2845742de8d3f3de5e35cfab9e1dd6",
+    "review-format": {
+      "from": "ae335df14da0927ac64ce47f091e15d2a59b02338d803215a015b26a06d10512",
+      "to": "d973cb35e63bb9f11023322d993f121b76f68fd41ed13367f132200c3fc8c5e8",
       "contract": "compatible-with-live-validation",
       "tests": [
-        "tests/test_okf_legacy_reuse.py",
+        "tests/test_review_store.py",
         "tests/test_upgrade_integration.py",
         "tests/test_upgrade_safety.py"
       ]
     },
-    "schema": {
-      "from": "5fd334875cb8f1c68a6d6b2f142d28518048861b6d28fbc3488e48523f1999f3",
-      "to": "beba7d1e09b751f44fbf7fed87716f326291143780310b584f1d317e7a36b152",
-      "contract": "compatible-with-live-validation",
-      "tests": [
-        "tests/test_okf_runtime.py",
-        "tests/test_schema.py",
-        "tests/test_upgrade.py"
-      ]
-    },
     "upgrade-format": {
-      "from": "7fca878054b65f0fdde458a84b7ecf2efcd28da7c20f48d0a27225a1669aca37",
-      "to": "ed64c751f3eafa08d7ac8a4042211f82ce803e720b69ce0352e6b46b1b78cc24",
+      "from": "a310a17ddf4c4e907d03d9b8296c2e4936c51f0a2882c06a1d6cf35ae2bbbba5",
+      "to": "cdbf88a07be2dfa1bf7a38d8d1ce85c0510c9ece11656947bf104c286ddb8b67",
       "contract": "compatible-with-live-validation",
       "tests": [
         "tests/test_upgrade.py",
@@ -52,13 +42,24 @@
         "tests/test_upgrade_integration.py"
       ]
     },
-    "review-format": {
-      "from": "5cf3507943978a7740e302fead46689da32ea9f463287cf47795767e09028a20",
-      "to": "ae335df14da0927ac64ce47f091e15d2a59b02338d803215a015b26a06d10512",
+    "source-access": {
+      "from": "dfb666761b7d479d0bce8f3791d21f70f87a0f3df6fedb03c6f3e48817296d33",
+      "to": "c940c94953d8d24e1a2bf7dc4d22b669f63513d2b1cbded37b37bff17b86f081",
       "contract": "compatible-with-live-validation",
       "tests": [
-        "tests/test_upgrade_integration.py",
-        "tests/test_review_store.py",
+        "tests/test_scan_scope.py",
+        "tests/test_upgrade_safety.py",
+        "tests/test_rule_fingerprint.py"
+      ]
+    },
+    "evidence": {
+      "from": "aa99b1f197647b19e377597da7c5c528788880f2a3ff5ff90c2071f8726572d3",
+      "to": "63a461b24313b7931f410f0e759a748d66f9d6ce31e309d57252f33f4eb1c2ec",
+      "contract": "compatible-with-live-validation",
+      "tests": [
+        "tests/test_okf_legacy_reuse.py",
+        "tests/test_rule_fingerprint.py",
+        "tests/test_reviews.py",
         "tests/test_upgrade_safety.py"
       ]
     }

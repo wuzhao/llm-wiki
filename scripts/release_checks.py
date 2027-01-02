@@ -41,7 +41,9 @@ def signals(root):
         'compatibility': ['references/review-compatibility.json'],
         'schema': ['references/schema.json', 'scripts/wiki_config.py'],
         'review-format': ['scripts/wiki_review_store.py'],
-        'upgrade-format': ['scripts/wiki_upgrade.py'],
+        'upgrade-format': ['scripts/wiki_upgrade.py', 'scripts/upgrade_check.py', 'references/migrations.json'],
+        'source-access': ['scripts/okf_check.py', 'scripts/wiki_local_sources.py',
+                          'scripts/lint_wiki.py', 'scripts/ingest_raw.py', 'scripts/wiki_io.py'],
         'html': ['scripts/html_markdown.py']}
     result = {}
     for name, paths in groups.items():
@@ -69,4 +71,10 @@ def check_release(root):
                 and approval.get('tests')
                 and all((root / p).is_file() and p.startswith('tests/test_') for p in approval['tests'])):
             errors.append('未审核发布信号: ' + name)
+    old = baseline['signals']['evidence']
+    if (old != current['evidence'] and
+            baseline.get('compatibility', {}).get('evidence', {}).get('contract') == 'compatible-with-live-validation'):
+        mapping = json.loads((root / 'references/review-compatibility.json').read_text())
+        if old not in mapping.get(current['evidence'], []):
+            errors.append('声明兼容但未登记上一版证据指纹')
     return errors

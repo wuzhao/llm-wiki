@@ -11,6 +11,13 @@ CORE_MODULES = (
     'wiki_upgrade.py', 'wiki_html.py', 'okf_metadata.py', 'okf_check.py', 'wiki_local_sources.py', 'okf_semantics.py',
     'wiki_fragments.py', 'wiki_review_policy.py', 'wiki_scan.py', 'wiki_rule_fingerprint.py',
 )
+# Mixed CLI modules also have a full, independent release signal. Keep local
+# helpers reached from these entry points, even when defined after their caller.
+RULE_ROOTS = {
+    'okf_check.py': {'resolve_path'},
+    'wiki_upgrade.py': {'system_path', 'affected_writes'},
+    'wiki_local_sources.py': {'bind', 'resolve_local', 'LocalSourceResolver', 'preserve_repaired_grants'},
+}
 CONFIG_INCLUDED = {'resolve_within', 'is_asset_path', 'infer_document_type',
                    'is_knowledge_page', 'index_section_for', 'SchemaError'}
 
@@ -41,8 +48,33 @@ def canonical_ast(node):
     return node
 
 
+def reachable_rules(nodes, roots):
+    definitions = {}
+    required = set(roots)
+    for node in nodes:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            definitions[node] = node.name
+        elif (isinstance(node, ast.Assign) and len(node.targets) == 1
+              and isinstance(node.targets[0], ast.Name) and isinstance(node.value, ast.Constant)):
+            definitions[node] = node.targets[0].id
+    # A CLI-only main block does not execute when imported.
+    nodes = [node for node in nodes if not (isinstance(node, ast.If)
+             and ast.unparse(node.test) == "__name__ == '__main__'")]
+    # Retain imports and executable statements conservatively.
+    keep = set()
+    while True:
+        added = {node for node in nodes if node not in keep and
+                 (node not in definitions or definitions[node] in required)}
+        if not added:
+            return [node for node in nodes if node in keep]
+        keep.update(added)
+        required.update(ref.id for node in added for ref in ast.walk(node) if isinstance(ref, ast.Name))
+
+
 def module_rules(source, name):
     tree = ast.parse(source)
+    if name in RULE_ROOTS:
+        tree.body = reachable_rules(tree.body, RULE_ROOTS[name])
     if name == 'wiki_config.py':
         tree.body = [node for node in tree.body
                      if isinstance(node, (ast.Import, ast.ImportFrom))

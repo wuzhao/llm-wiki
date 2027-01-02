@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.4
+
+- Preserve compatible reviews across diagnostic changes and check the full source access and upgrade code at release time.
+- Read legacy state without rewriting it, version new receipts and grant entries, and omit installation paths from new receipts.
+- Detect sync conflicts, avoid choosing divergent snapshots by local modification time and handle equivalent Unicode paths on macOS.
+- Verified read-only checks, repeat upgrades and subsequent writes with 12 archived CLIs from 0.2.8 through 0.5.3. Replayed local HTTP and pasted sources, alias reuse, deferred topics and conflicting claims on macOS.
+
 ## 0.5.3
 
 - Preserve compatible reviews across upgrades, support explicit rebinding after moves and identify whole-file records that need migration.

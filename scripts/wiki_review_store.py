@@ -1,16 +1,37 @@
 """Small per-library review store; lint reads it without creating files."""
 import hashlib
 import json
+import unicodedata
 from pathlib import Path
 
 from wiki_io import atomic_write_text, serialized_write
 from wiki_reviews import validate_reviews
 
 
+def library_paths(kb):
+    """Treat composed/decomposed spellings as aliases only on the same filesystem object."""
+    path = Path(kb).resolve()
+    yield path
+    for form in ('NFC', 'NFD'):
+        alias = Path(unicodedata.normalize(form, str(path)))
+        if alias != path and alias.resolve() == alias and alias.exists() and path.samefile(alias):
+            yield alias
+
+
 def default_review_path(kb):
-    kb = Path(kb).resolve()
-    key = hashlib.sha256(str(kb).encode()).hexdigest()
-    return kb.parent / '.llm-wiki-reviews' / key / 'reviews.json'
+    from wiki_upgrade import sync_copies
+    paths = []
+    for path in library_paths(kb):
+        key = hashlib.sha256(str(path).encode()).hexdigest()
+        paths.append(path.parent / '.llm-wiki-reviews' / key / 'reviews.json')
+    # Preserve the old directory if this library already has a saved store.
+    conflicts = [name for path in paths for name in sync_copies(path)]
+    if conflicts:
+        raise ValueError('发现复核同步冲突，请先核对: ' + ', '.join(conflicts))
+    existing = [p for p in paths if p.exists()]
+    if len(existing) > 1:
+        raise ValueError('同一知识库存在多份 Unicode 路径复核记录，请先核对')
+    return existing[0] if existing else min(paths)
 
 
 def read_store(path, kb, *, rebind=False):
@@ -19,13 +40,14 @@ def read_store(path, kb, *, rebind=False):
     records = validate_reviews(data)
     owner = data.get('knowledge_base')
     target = str(Path(kb).resolve())
+    same_owner = owner in [str(p) for p in library_paths(kb)]
     if rebind:
-        if not isinstance(owner, str) or not Path(owner).is_absolute() or owner == target:
+        if not isinstance(owner, str) or not Path(owner).is_absolute() or same_owner:
             raise ValueError('重绑须提供带原知识库绝对路径的搬迁前记录')
         if path.is_symlink() or path.resolve().is_relative_to(target) or path.resolve() == default_review_path(kb).resolve():
             raise ValueError('重绑须使用独立的库外原记录')
         print(f'复核记录重绑校验: {owner} → {target}')
-    elif owner not in (None, target):
+    elif owner is not None and not same_owner:
         raise ValueError(f'复核记录属于其他知识库: {owner} → {target}，确认搬迁后加 --rebind-reviews')
     return records
 

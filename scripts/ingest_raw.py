@@ -95,6 +95,9 @@ def store_material(kb_dir, raw_destination, base_name, content, metadata, captur
                 raise ValueError("当前位置对应多个来源身份，请用 --source-id 明确选择")
             if matches:
                 identity = matches.pop()
+        if identity in latest and latest[identity] is None:
+            paths = sorted(p for p, doc in documents.items() if source_identity(doc["metadata"], kb_dir) == identity)
+            raise ValueError("同一来源存在版本冲突，请先核对: " + ", ".join(paths))
         previous = latest.get(identity)
         fingerprint = content_sha256(content)
         previous_metadata = documents[previous]["metadata"] if previous else {}

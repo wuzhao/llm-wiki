@@ -38,7 +38,11 @@ def checked_path(kb, relative, root):
 
 
 def load_map(kb):
+    from wiki_upgrade import check_format, sync_copies
     path = map_path(kb)
+    conflicts = sync_copies(path)
+    if conflicts:
+        raise SchemaError('本地授权存在同步冲突: ' + ', '.join(conflicts))
     if not path.exists():
         return {}
     try:
@@ -52,6 +56,7 @@ def load_map(kb):
         page = canonical(key, 'wiki')
         if page in result or not isinstance(entry, dict) or not isinstance(entry.get('sources'), dict):
             raise SchemaError(f'本地来源映射重复或格式无效: {key}')
+        check_format(entry, f'{path.name} {key}')
         # A legacy page digest belongs only to the grants that existed at that time.
         for uri, grant in entry['sources'].items():
             if isinstance(grant, str):
@@ -66,7 +71,9 @@ def load_map(kb):
 def save_map(kb, mapping):
     path = map_path(kb)
     path.parent.mkdir(exist_ok=True)
-    atomic_write_text(path, json.dumps(mapping, ensure_ascii=False, indent=2) + '\n')
+    # Version each page, keeping the top-level page keys readable by older CLIs.
+    data = {page: {**entry, 'format': 1} for page, entry in mapping.items()}
+    atomic_write_text(path, json.dumps(data, ensure_ascii=False, indent=2) + '\n')
 
 
 def declared(metadata, uri):

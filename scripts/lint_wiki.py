@@ -676,6 +676,9 @@ def plan_repairs(kb_dir, schema, markdown_files, target_index, snapshot, index_r
     raw_documents = {path: document for path, document in documents.items()
                      if path.startswith(schema["paths"]["raw"] + "/")}
     latest = latest_sources(raw_documents, kb_dir)
+    ambiguous = {key for key, path in latest.items() if path is None}
+    snapshot.conflicted_paths = {path for path, doc in raw_documents.items()
+                                 if ambiguous and source_identity(doc["metadata"], kb_dir) in ambiguous}
     outbound_by_source = defaultdict(set)
     metadata_by_path = {}
     content_by_path = {}
@@ -696,7 +699,11 @@ def plan_repairs(kb_dir, schema, markdown_files, target_index, snapshot, index_r
         original_error = parsed[3]
         is_log = relative.startswith(schema["paths"]["logs"] + "/")
         current_raw = latest.get(source_identity(parsed[1], kb_dir))
-        historical_raw = relative in raw_documents and current_raw is not None and current_raw != relative
+        conflicted = relative in snapshot.conflicted_paths
+        if conflicted:
+            all_issues.append((relative, make_issue("🟡", "同一来源存在版本冲突",
+                "核对同步副本，保留原始快照，不自动选择最新版本")))
+        historical_raw = conflicted or (relative in raw_documents and current_raw is not None and current_raw != relative)
         page_writable = repair_enabled and not is_log and not historical_raw and original_error in ("", "缺少 YAML frontmatter")
         content, frontmatter_issues, metadata, body = check_and_fix_frontmatter(
             filepath,

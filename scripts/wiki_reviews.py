@@ -113,7 +113,8 @@ def load_reviews(path):
 
 
 def validate_reviews(data):
-    if not isinstance(data, dict) or data.get('version') != 1 or not isinstance(data.get('records'), list):
+    if (not isinstance(data, dict) or type(data.get('version')) is not int
+            or data['version'] != 1 or not isinstance(data.get('records'), list)):
         raise ValueError('复核文件必须包含 version: 1 与 records 数组')
     seen = set()
     for record in data['records']:
@@ -186,7 +187,8 @@ def annotate_reviews(all_issues, snapshot, records, rules_fingerprint):
                                for item in metadata_cache[source])
         finding['metadata_evidence'] = options
         dependencies = sorted(set(finding.get('review_dependencies', []) + finding.get('sources', []) + [path]))
-        complete = all(p in hashes for p in dependencies) and not snapshot.errors
+        complete = (all(p in hashes for p in dependencies) and not snapshot.errors
+                    and getattr(snapshot, 'conflicted_paths', set()).isdisjoint(dependencies))
         for detail in finding.get('details', []):
             detail.pop('review', None)
             category = claim_category(detail)
