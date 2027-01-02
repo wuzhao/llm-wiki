@@ -6,11 +6,44 @@ import json
 import re
 from pathlib import Path
 
-from wiki_config import load_schema, validate_structure
-from wiki_html import scan_html
-from wiki_io import atomic_write_text, serialized_write
-from wiki_upgrade import (check_format, digest, inspect, installation, ordered_steps,
-                          read_receipt, step_definition, system_path, write_receipt)
+
+def check_script_inventory():
+    """Report partial installs before importing any of the managed modules."""
+    root = Path(__file__).resolve().parents[1]
+    manifest = json.loads((root / 'references/installation.json').read_text(encoding='utf-8'))
+    files = manifest['files']
+    if not isinstance(files, dict):
+        raise ValueError('installation.json 缺少有效文件清单')
+    expected = {name for name in files if name.startswith('scripts/') and name.endswith('.py')}
+    present = {f'scripts/{path.name}' for path in (root / 'scripts').glob('*.py') if path.is_file()}
+    if expected - present:
+        raise ValueError('缺少脚本: ' + ', '.join(sorted(expected - present)))
+
+
+def installation_error(exc):
+    print(json.dumps({'baseline': 'unknown', 'blocked_operations': ['write'], 'pending': [],
+                      'reason': f'安装不完整，请恢复完整安装: {exc}'}, ensure_ascii=False, indent=2))
+    raise SystemExit(1)
+
+
+if __name__ == '__main__':
+    try:
+        check_script_inventory()
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        installation_error(exc)
+
+try:
+    from wiki_config import load_schema, validate_structure
+    from wiki_html import scan_html
+    from wiki_grants import load_map
+    from wiki_storage import atomic_write_text, check_format, serialized_write, system_path
+    from wiki_upgrade import (affected_writes, digest, inspect, installation, ordered_steps,
+                              read_receipt, step_definition, write_receipt)
+except ImportError as exc:
+    # A mixed installation can still have the previous version's manifest.
+    if __name__ != '__main__':
+        raise
+    installation_error(exc)
 
 
 def evidence_check(kb, scope=None):
@@ -34,14 +67,17 @@ def evidence_check(kb, scope=None):
             review.update(status='read-failed', reason=str(exc))
     review_pending = False
     if review['status'] == 'loaded-not-validated':
-        from lint_wiki import build_target_index, load_snapshot, plan_repairs, annotate_reviews, checker_fingerprint
+        from wiki_links import build_target_index
+        from wiki_lint_plan import plan_repairs
+        from wiki_reviews import annotate_reviews, compatible_review_rules, dependency_fingerprint
+        from wiki_rule_fingerprint import checker_fingerprint
+        from wiki_scan import load_snapshot
         schema = load_schema()
         index = build_target_index(base, schema)
         snapshot = load_snapshot(base, schema, index)
         pages = [base / p for p in snapshot.documents]
         _, issues = plan_repairs(base, schema, pages, index, snapshot,
                                 schema['paths']['index'], False, False, [])
-        from wiki_reviews import compatible_review_rules, dependency_fingerprint
         rules = checker_fingerprint()
         exported, stale = annotate_reviews(issues, snapshot, records, rules)
         allowed = {rules, *compatible_review_rules(rules)}
@@ -81,14 +117,13 @@ def evidence_check(kb, scope=None):
 
 
 def deep_check(kb, checkpoint=None, confirm=(), conflicts=None):
-    missing = validate_structure(kb, load_schema(), upgrade_notice=False)
+    missing = validate_structure(kb, load_schema())
     if missing:
         raise ValueError('迁移前提失败: ' + ', '.join(missing))
     current = installation()
     base = Path(kb).resolve()
     steps = ordered_steps()
     results, pending = {}, []
-    from wiki_local_sources import load_map
     load_map(kb)  # Validate even if no reviews or pages currently use a grant.
     old = read_receipt(kb)
     for index, step in enumerate(steps):
@@ -211,7 +246,7 @@ def restore(kb, source):
 
 
 def execute(kb, args, result):
-    missing = validate_structure(kb, load_schema(), upgrade_notice=False)
+    missing = validate_structure(kb, load_schema())
     if missing:
         raise ValueError('结构缺失: ' + ', '.join(missing))
     if args.restore_state and result.get('sync_conflicts'):
@@ -260,7 +295,6 @@ def execute(kb, args, result):
             result['receipt'] = write_receipt(kb, results, pending)
             progress.unlink(missing_ok=True)
     if args.write_path and not result['blocked_operations']:
-        from wiki_upgrade import affected_writes
         result['affected_writes'] = affected_writes(kb, args.write_path)
 
 

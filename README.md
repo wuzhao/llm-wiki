@@ -1,6 +1,6 @@
 # LLM Wiki
 
-![Version](https://img.shields.io/badge/version-0.5.4-blue.svg) ![License](https://img.shields.io/badge/license-MIT-green.svg)
+![Version](https://img.shields.io/badge/version-0.5.5-blue.svg) ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
 **简体中文** | [English](README.en.md)
 
@@ -76,7 +76,7 @@ https://github.com/wuzhao/llm-wiki
 - **升级指令**：安装替换后（含手动替换后的首次使用），立即向 Agent 发送「升级 llm-wiki 并对『我的知识库』执行增量检查」。
 - **只读诊断与复用**：先执行本地只读检查，报告待办、已有复核复用情况及失效原因，再按需复核受影响的主张；若记录缺失、损坏或大范围失效，先说明原因和工作量再决定，持久化进度须经明确授权（混装或回退请先恢复完整安装）。
 - **格式版本独立**：新库默认使用 OKF 0.3 格式，声明 0.2 或未声明格式的旧库继续按 0.2 使用；安装、升级和安全修复均不强制转换格式，也不批量改写历史原件或生成版本。
-- **操作细则**：见[升级与恢复](references/upgrade-policy.md)、[升级增量检查](references/review-workflow.md#升级增量检查)、[可选 OKF 格式适配](references/upgrade-policy.md#可选-okf-格式适配)与 [CHANGELOG.md](CHANGELOG.md)。
+- **操作细则**：见[升级与恢复](references/upgrade-policy.md)、[升级增量检查](references/upgrade-policy.md#升级增量检查)、[可选 OKF 格式适配](references/upgrade-policy.md#可选-okf-格式适配)与 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 快速开始
 
@@ -208,7 +208,7 @@ https://github.com/wuzhao/llm-wiki
 动态目录由工具按当前页面生成，用于浏览内容；索引保留人工说明，概览描述整体覆盖范围。
 
 - **完整备份与库外复核记录**：备份需包含完整的知识库目录（含 `.llm-wiki/`、附件与日志，日志仅作变更摘要）；证据复核记录默认存放在库外父目录的 `.llm-wiki-reviews/` 中（按解析后的绝对路径分区），复制知识库目录不会自动带上它，需另行备份。
-- **搬迁与路径变化**：搬家改路径后可能无法自动发现旧复核记录，请一并备份外部本地源文件与旧复核记录，先只读核验所属库与有效项再显式导入；未找到记录不等于全部失效，不要自动全库重审（详见[复核记录位置与导入](references/review-workflow.md#升级增量检查)）。
+- **搬迁与路径变化**：搬家改路径后可能无法自动发现旧复核记录，请一并备份外部本地源文件与旧复核记录，先只读核验所属库与有效项再显式导入；未找到记录不等于全部失效，不要自动全库重审（详见[复核记录位置与导入](references/upgrade-policy.md#升级增量检查)）。
 - **OKF 0.3 包边界**：以 `wiki/` 为知识包根，普通链接不能越界访问 `raw/`；引用 `raw/` 原件须通过稳定来源 URI 逐页、逐来源显式授权（状态记在 `.llm-wiki/`）。
 - **授权过期与续期**：手动编辑页面或 `lint --fix` 修复正文断链会使对应授权过期，核对变更后需按来源逐项续期（关联不等于证据复核）；详见 [OKF profile](references/okf-frontmatter.md)、[本地来源关联](references/upgrade-policy.md#本地来源关联)与[检查策略](references/lint-policy.md)。
 

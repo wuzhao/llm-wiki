@@ -13,7 +13,7 @@ class WikiIOTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             target = Path(temp_dir) / "page.md"
             target.write_text("original")
-            with patch("wiki_io.os.replace", side_effect=OSError("disk failure")):
+            with patch("wiki_storage.os.replace", side_effect=OSError("disk failure")):
                 with self.assertRaises(OSError):
                     atomic_write_text(target, "replacement")
             self.assertEqual(target.read_text(), "original")

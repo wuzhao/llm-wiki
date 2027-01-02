@@ -2,6 +2,7 @@
 import re
 from collections import defaultdict, deque
 
+from wiki_grants import LocalSourceResolver
 from markdown_links import (blank, escaped, mask_link_metadata, mask_non_prose,
                             standard_link_occurrences, wikilink_spans)
 from wiki_links import fragment_exists, resolve_standard_link, resolve_wikilink
@@ -130,7 +131,6 @@ class ProvenanceGraph:
         self.evidence_indexes = {}
         self.drift = defaultdict(set)
         self.drift_advice = defaultdict(set)
-        from wiki_local_sources import LocalSourceResolver
         local_sources = local_sources or LocalSourceResolver(kb_dir)
         for path, document in self.documents.items():
             sources = document["metadata"].get("sources", [])
@@ -141,7 +141,6 @@ class ProvenanceGraph:
             for source in sources if isinstance(sources, list) else []:
                 if not isinstance(source, dict) or not isinstance(source.get("resource"), str):
                     continue
-                from wiki_local_sources import resolve_local
                 result = local_sources.resolve(path, source['resource'])
                 if result is None:
                     result = resolve(path, source['resource'])

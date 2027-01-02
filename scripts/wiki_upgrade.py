@@ -5,8 +5,9 @@ import re
 from pathlib import Path
 import sys
 
-from wiki_config import SchemaError, skill_version
-from wiki_io import atomic_write_text, serialized_write
+from wiki_config import SchemaError, load_schema, resolve_within, skill_version, validate_structure
+from wiki_storage import atomic_write_text, check_format, serialized_write, sync_copies, system_path
+from wiki_grants import load_map
 from wiki_rule_fingerprint import checker_fingerprint
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,41 +15,6 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-
-
-def system_path(kb, name, create=False):
-    if Path(name).name != name or name in ('', '.', '..'):
-        raise SchemaError('系统文件名必须是单一路径组件')
-    base = Path(kb).absolute()
-    if base.is_symlink():
-        raise SchemaError('知识库根目录不能是符号链接')
-    base = base.resolve()
-    path = base / '.llm-wiki' / name
-    if path.is_symlink() or path.parent.is_symlink():
-        raise SchemaError('系统路径不得经过符号链接')
-    if not path.resolve().is_relative_to(base.resolve()):
-        raise SchemaError('系统路径越界')
-    if create:
-        path.parent.mkdir(exist_ok=True)
-    return path
-
-
-def sync_copies(path):
-    """Recognize common sync suffixes without matching our own backups."""
-    if not path.parent.is_dir():
-        return []
-    pattern = re.compile(re.escape(path.stem) + r'(?: [0-9]+| \(.+\)|[. -](?:sync-conflict|conflicted copy).*)'
-                         + re.escape(path.suffix) + '$', re.I)
-    return sorted(p.name for p in path.parent.iterdir() if pattern.fullmatch(p.name))
-
-
-def check_format(data, name):
-    # Unversioned state predates format 1. Never guess a declared version.
-    if not isinstance(data, dict):
-        raise SchemaError(f'{name} 结构无效')
-    version = data.get('format', 1)
-    if type(version) is not int or version != 1:
-        raise SchemaError(f'{name} 不支持的格式版本 {version!r}，请统一设备上的技能版本')
 
 
 def read_receipt(kb):
@@ -122,14 +88,19 @@ def inspect(kb):
     return result
 
 
-def guard(kb, write=False, paths=(), operation="content-write", repair=False):
+def preflight(kb, schema):
+    """Report upgrade diagnostics once before checking a command's input tree."""
+    guard(kb)
+    return validate_structure(kb, schema)
+
+
+def guard(kb, write=False, paths=(), operation="content-write", repair=False, *, notify=True):
     result = inspect(kb)
-    if result.get('reason') or result['pending']:
+    if notify and (result.get('reason') or result['pending']):
         print('llm-wiki: upgrade diagnostics available: upgrade_check.py KB --deep', file=sys.stderr)
     if write and 'write' in result['blocked_operations']:
         raise SchemaError(result.get('reason', '升级阻断写入'))
     if write:
-        from wiki_local_sources import load_map
         try:
             load_map(kb)
         except OSError as exc:
@@ -195,11 +166,9 @@ def load_manifest(root=None):
 
 def affected_writes(kb, paths, operation='content-write'):
     """Inspect only the planned pages and their transitive source dependencies."""
-    from wiki_config import resolve_within
     from wiki_metadata import split_frontmatter
-    from wiki_html import accepted_diffs, check_html, is_html, parser_fingerprint, source_targets
+    from wiki_html import accepted_diffs, check_html, parser_fingerprint, source_targets
     from wiki_links import build_target_index
-    from wiki_config import load_schema
     base = Path(kb).resolve()
     if not any(operation in step['blocks'] for step in ordered_steps()):
         return []
@@ -215,17 +184,20 @@ def affected_writes(kb, paths, operation='content-write'):
             return False
         seen.add(relative)
         version = index['okf_version'] if relative.startswith('wiki/') else '0.2'
-        if relative.startswith('raw/'):
-            raw = path.read_bytes()
-            text = raw.decode('utf-8')
-        else:
-            text = path.read_text(encoding='utf-8')
+        try:
+            if relative.startswith('raw/'):
+                raw = path.read_bytes()
+                text = raw.decode('utf-8')
+            else:
+                text = path.read_text(encoding='utf-8')
+        except (OSError, UnicodeDecodeError) as exc:
+            raise SchemaError(f'写入前无法读取 {relative}，请检查权限和 UTF-8 编码: {exc}') from exc
         _, meta, body, error = split_frontmatter(text, version)
         if error and error != '缺少 YAML frontmatter':
             return True
-        if relative.startswith('raw/') and is_html(meta):
+        if relative.startswith('raw/'):
             row = check_html(base, relative, meta, body, raw, parser_id, accepted)
-            if error or row['status'] not in ('verified', 'acknowledged'):
+            if row is not None and row['status'] not in ('verified', 'acknowledged'):
                 return True
         return any(target is None or affected(target, seen)
                    for target in source_targets(relative, meta, index))

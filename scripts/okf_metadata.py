@@ -1,7 +1,26 @@
-"""Opt-in OKF 0.3 parsing for adaptation checks; legacy runtime stays isolated."""
+"""Frontmatter parsing with separate legacy and OKF 0.3 YAML resolvers."""
 import re
 import yaml
-from wiki_metadata import FRONTMATTER_RE, UniqueKeyLoader
+
+
+FRONTMATTER_RE = re.compile(
+    r"\A(?:\ufeff)?---\r?\n(?P<frontmatter>.*?)\r?\n---(?:\r?\n|\Z)", re.DOTALL,
+)
+
+
+class UniqueKeyLoader(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        self.flatten_mapping(node)
+        seen = set()
+        for key_node, _ in node.value:
+            key = self.construct_object(key_node, deep=deep)
+            try:
+                if key in seen:
+                    raise yaml.constructor.ConstructorError(None, None, f"重复 YAML 键: {key}", key_node.start_mark)
+                seen.add(key)
+            except TypeError as exc:
+                raise yaml.constructor.ConstructorError(None, None, "YAML 键必须是标量", key_node.start_mark) from exc
+        return super().construct_mapping(node, deep=deep)
 
 
 class CoreLoader(UniqueKeyLoader):

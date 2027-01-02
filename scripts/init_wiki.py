@@ -44,7 +44,7 @@ def initialize_kb(directory):
             destination = stage / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_text(content.rstrip() + "\n", encoding="utf-8")
-        missing = validate_structure(stage, schema, upgrade_notice=False)
+        missing = validate_structure(stage, schema)
         if missing:
             raise SchemaError("初始化结构不完整: " + ", ".join(missing))
         # Rename refuses to replace a nonempty directory created during staging.

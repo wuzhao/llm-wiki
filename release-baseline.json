@@ -1,20 +1,20 @@
 {
   "format": 1,
-  "reviewed_version": "0.5.4",
-  "historical_reference": "e318c19",
+  "reviewed_version": "0.5.5",
+  "historical_reference": "40cb253",
   "signals": {
-    "compatibility": "5add580c8396bb738e248f801c10b50a7f2845742de8d3f3de5e35cfab9e1dd6",
+    "compatibility": "6e35c6088d28a787c9c92bf09870285751877c54e50abb496fcf44f7bbb97a41",
     "schema": "beba7d1e09b751f44fbf7fed87716f326291143780310b584f1d317e7a36b152",
-    "review-format": "ae335df14da0927ac64ce47f091e15d2a59b02338d803215a015b26a06d10512",
-    "upgrade-format": "a310a17ddf4c4e907d03d9b8296c2e4936c51f0a2882c06a1d6cf35ae2bbbba5",
-    "source-access": "dfb666761b7d479d0bce8f3791d21f70f87a0f3df6fedb03c6f3e48817296d33",
+    "review-format": "d973cb35e63bb9f11023322d993f121b76f68fd41ed13367f132200c3fc8c5e8",
+    "upgrade-format": "cdbf88a07be2dfa1bf7a38d8d1ce85c0510c9ece11656947bf104c286ddb8b67",
+    "source-access": "c940c94953d8d24e1a2bf7dc4d22b669f63513d2b1cbded37b37bff17b86f081",
     "html": "f00759950e5481f0c8178cde15bb8ee37cb63ed9c322a71212ed0ae92f49e0a9",
-    "evidence": "aa99b1f197647b19e377597da7c5c528788880f2a3ff5ff90c2071f8726572d3"
+    "evidence": "63a461b24313b7931f410f0e759a748d66f9d6ce31e309d57252f33f4eb1c2ec"
   },
   "compatibility": {
     "compatibility": {
-      "from": "5add580c8396bb738e248f801c10b50a7f2845742de8d3f3de5e35cfab9e1dd6",
-      "to": "6e35c6088d28a787c9c92bf09870285751877c54e50abb496fcf44f7bbb97a41",
+      "from": "6e35c6088d28a787c9c92bf09870285751877c54e50abb496fcf44f7bbb97a41",
+      "to": "9289efc45cb8c7d5388963b15456e228cedf26051c7f988137626b0cbd490c1e",
       "contract": "compatible-with-live-validation",
       "tests": [
         "tests/test_okf_legacy_reuse.py",
@@ -22,9 +22,19 @@
         "tests/test_release_refinement.py"
       ]
     },
+    "schema": {
+      "from": "beba7d1e09b751f44fbf7fed87716f326291143780310b584f1d317e7a36b152",
+      "to": "3306361031509b9b6f07bc21b72ab5feea7ec213702b930ee8a620996fb216c3",
+      "contract": "compatible-with-live-validation",
+      "tests": [
+        "tests/test_schema.py",
+        "tests/test_upgrade.py",
+        "tests/test_workflow_tools.py"
+      ]
+    },
     "review-format": {
-      "from": "ae335df14da0927ac64ce47f091e15d2a59b02338d803215a015b26a06d10512",
-      "to": "d973cb35e63bb9f11023322d993f121b76f68fd41ed13367f132200c3fc8c5e8",
+      "from": "d973cb35e63bb9f11023322d993f121b76f68fd41ed13367f132200c3fc8c5e8",
+      "to": "e97d4f917f3b213a8bd2431d3cfee1db1be9a53244c8cd5009e9383d65b81804",
       "contract": "compatible-with-live-validation",
       "tests": [
         "tests/test_review_store.py",
@@ -33,8 +43,8 @@
       ]
     },
     "upgrade-format": {
-      "from": "a310a17ddf4c4e907d03d9b8296c2e4936c51f0a2882c06a1d6cf35ae2bbbba5",
-      "to": "cdbf88a07be2dfa1bf7a38d8d1ce85c0510c9ece11656947bf104c286ddb8b67",
+      "from": "cdbf88a07be2dfa1bf7a38d8d1ce85c0510c9ece11656947bf104c286ddb8b67",
+      "to": "ddd436ae321f106be3c277282c8628b52ab2f550d6763e428dcefbd8106e2083",
       "contract": "compatible-with-live-validation",
       "tests": [
         "tests/test_upgrade.py",
@@ -43,24 +53,27 @@
       ]
     },
     "source-access": {
-      "from": "dfb666761b7d479d0bce8f3791d21f70f87a0f3df6fedb03c6f3e48817296d33",
-      "to": "c940c94953d8d24e1a2bf7dc4d22b669f63513d2b1cbded37b37bff17b86f081",
+      "from": "c940c94953d8d24e1a2bf7dc4d22b669f63513d2b1cbded37b37bff17b86f081",
+      "to": "dd8c78edd3c9cf10f32172f665be9940e70c86dd02ed69b788df84a64dcc378c",
       "contract": "compatible-with-live-validation",
       "tests": [
         "tests/test_scan_scope.py",
+        "tests/test_lint_wiki.py",
+        "tests/test_module_dependencies.py",
         "tests/test_upgrade_safety.py",
         "tests/test_rule_fingerprint.py"
       ]
     },
     "evidence": {
-      "from": "aa99b1f197647b19e377597da7c5c528788880f2a3ff5ff90c2071f8726572d3",
-      "to": "63a461b24313b7931f410f0e759a748d66f9d6ce31e309d57252f33f4eb1c2ec",
+      "from": "63a461b24313b7931f410f0e759a748d66f9d6ce31e309d57252f33f4eb1c2ec",
+      "to": "57b6f22b4dc602e8a899727c4e9109616dcaec28743f5d7cca73e675cbeceb08",
       "contract": "compatible-with-live-validation",
       "tests": [
         "tests/test_okf_legacy_reuse.py",
         "tests/test_rule_fingerprint.py",
         "tests/test_reviews.py",
-        "tests/test_upgrade_safety.py"
+        "tests/test_upgrade_safety.py",
+        "tests/test_okf_adapter.py"
       ]
     }
   }

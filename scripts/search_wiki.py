@@ -9,7 +9,8 @@ from pathlib import Path
 
 from markdown_links import code_comment_spans
 from search_catalog import index_notes, load_headers
-from wiki_config import SchemaError, is_knowledge_page, load_schema, validate_structure
+from wiki_config import SchemaError, is_knowledge_page, load_schema
+from wiki_upgrade import preflight
 from wiki_provenance import prose_blocks
 from wiki_sources import load_documents
 
@@ -318,7 +319,7 @@ def main():
     try:
         schema = load_schema()
         base = Path(args.kb_dir).resolve()
-        missing = validate_structure(base, schema)
+        missing = preflight(base, schema)
         if missing:
             parser.error("知识库结构不完整: " + ", ".join(missing))
         limit = args.limit if args.limit is not None else schema["limits"]["max_query_read_pages"]

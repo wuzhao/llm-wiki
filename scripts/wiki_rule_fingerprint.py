@@ -8,15 +8,16 @@ from pathlib import Path
 CORE_MODULES = (
     'wiki_numbers.py', 'wiki_evidence.py', 'wiki_provenance.py', 'wiki_reviews.py',
     'markdown_links.py', 'wiki_links.py', 'wiki_sources.py', 'wiki_metadata.py',
-    'wiki_upgrade.py', 'wiki_html.py', 'okf_metadata.py', 'okf_check.py', 'wiki_local_sources.py', 'okf_semantics.py',
+    'wiki_upgrade.py', 'wiki_storage.py', 'wiki_grants.py', 'wiki_html.py', 'okf_metadata.py', 'okf_check.py', 'wiki_local_sources.py', 'okf_semantics.py',
     'wiki_fragments.py', 'wiki_review_policy.py', 'wiki_scan.py', 'wiki_rule_fingerprint.py',
 )
 # Mixed CLI modules also have a full, independent release signal. Keep local
 # helpers reached from these entry points, even when defined after their caller.
 RULE_ROOTS = {
     'okf_check.py': {'resolve_path'},
-    'wiki_upgrade.py': {'system_path', 'affected_writes'},
-    'wiki_local_sources.py': {'bind', 'resolve_local', 'LocalSourceResolver', 'preserve_repaired_grants'},
+    'wiki_upgrade.py': {'affected_writes'},
+    'wiki_storage.py': {'system_path', 'sync_copies', 'check_format'},
+    'wiki_local_sources.py': {'bind', 'preserve_repaired_grants'},
 }
 CONFIG_INCLUDED = {'resolve_within', 'is_asset_path', 'infer_document_type',
                    'is_knowledge_page', 'index_section_for', 'SchemaError'}

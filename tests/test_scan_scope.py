@@ -24,7 +24,7 @@ class ScanScopeTests(unittest.TestCase):
             uri = source_uri(raw)
             (kb / relative).write_text(page('source-summary', 'Summary', 'Evidence', sources=[{'resource': uri}]))
             bind(kb, relative, raw)
-            with patch('wiki_local_sources.load_map', wraps=load_map) as loader:
+            with patch('wiki_grants.load_map', wraps=load_map) as loader:
                 resolver = LocalSourceResolver(kb)
                 for _ in range(5):
                     self.assertEqual(resolver.resolve(relative, uri)['relative'], raw)

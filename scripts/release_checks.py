@@ -41,9 +41,12 @@ def signals(root):
         'compatibility': ['references/review-compatibility.json'],
         'schema': ['references/schema.json', 'scripts/wiki_config.py'],
         'review-format': ['scripts/wiki_review_store.py'],
-        'upgrade-format': ['scripts/wiki_upgrade.py', 'scripts/upgrade_check.py', 'references/migrations.json'],
+        'upgrade-format': ['scripts/wiki_upgrade.py', 'scripts/upgrade_check.py',
+                           'scripts/wiki_storage.py', 'references/migrations.json'],
         'source-access': ['scripts/okf_check.py', 'scripts/wiki_local_sources.py',
-                          'scripts/lint_wiki.py', 'scripts/ingest_raw.py', 'scripts/wiki_io.py'],
+                          'scripts/wiki_grants.py', 'scripts/ingest_raw.py', 'scripts/wiki_io.py',
+                          'scripts/lint_wiki.py', 'scripts/wiki_lint_checks.py',
+                          'scripts/wiki_lint_links.py', 'scripts/wiki_lint_plan.py'],
         'html': ['scripts/html_markdown.py']}
     result = {}
     for name, paths in groups.items():

@@ -4,7 +4,7 @@ import json
 import unicodedata
 from pathlib import Path
 
-from wiki_io import atomic_write_text, serialized_write
+from wiki_storage import atomic_write_text, serialized_write, sync_copies
 from wiki_reviews import validate_reviews
 
 
@@ -19,7 +19,6 @@ def library_paths(kb):
 
 
 def default_review_path(kb):
-    from wiki_upgrade import sync_copies
     paths = []
     for path in library_paths(kb):
         key = hashlib.sha256(str(path).encode()).hexdigest()
@@ -55,7 +54,7 @@ def read_store(path, kb, *, rebind=False):
 @serialized_write
 def save_store(kb, records, previous, *, rebind=False):
     from wiki_upgrade import guard
-    guard(kb, write=True, paths=[r["page"] for r in records], operation="review-write")
+    guard(kb, write=True, paths=[r["page"] for r in records], operation="review-write", notify=False)
     path = default_review_path(kb)
     # Reject symlinked ancestors before creating directories or replacing files.
     if any(p.is_symlink() for p in (path, *path.parents)):

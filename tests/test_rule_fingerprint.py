@@ -34,14 +34,17 @@ class RuleFingerprintTests(unittest.TestCase):
             shutil.copytree(ROOT / 'references', root / 'references')
             baseline = checker_fingerprint(root / 'scripts')
             edits = [
+                ('scripts/wiki_storage.py', 'path.is_symlink() or', 'path.is_file() or', True),
+                ('scripts/wiki_storage.py', 'os.fsync(output.fileno())', 'pass', False),
+                ('scripts/okf_metadata.py', "version == '0.3'", "version == '0.2'", True),
                 ('scripts/wiki_upgrade.py', 'upgrade diagnostics available', 'check upgrades', False),
-                ('scripts/wiki_upgrade.py', 'if error or row', 'if not error or row', True),
+                ('scripts/wiki_upgrade.py', 'if row is not None', 'if row is None', True),
                 ('scripts/okf_check.py', 'import argparse', 'import argparse\nUNUSED = 1', False),
                 ('scripts/okf_check.py', 'len(matches) != 1', 'len(matches) > 1', True),
-                ('scripts/wiki_local_sources.py', 'source_uri(raw) != uri', 'source_uri(raw) == uri', True),
+                ('scripts/wiki_grants.py', 'source_uri(raw) != uri', 'source_uri(raw) == uri', True),
                 ('scripts/lint_wiki.py', 'Read semantic reviews;', 'Load semantic reviews;', False),
                 ('scripts/lint_wiki.py', 'lint | mode=fix', 'lint | mode=repair', False),
-                ('scripts/lint_wiki.py', '孤儿页面，没有其他内容页指向此页', '孤儿页面', False),
+                ('scripts/wiki_lint_plan.py', '孤儿页面，没有其他内容页指向此页', '孤儿页面', False),
                 ('scripts/wiki_provenance.py', 'resolve_claim_link=resolve_claim_link,', 'resolve_claim_link=None,', True),
                 ('scripts/wiki_links.py', 'normalized in exact or normalized in slugs', 'normalized in exact', True),
                 ('scripts/wiki_config.py', '(base / relative_path).resolve()', '(base / relative_path).absolute()', True),

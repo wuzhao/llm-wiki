@@ -1,4 +1,5 @@
 """Upgrade boundaries exercised against real stores, archived CLIs and temporary libraries."""
+import hashlib
 import json
 import subprocess
 import tempfile
@@ -167,14 +168,34 @@ class UpgradeSafetyTests(unittest.TestCase):
         self.assertEqual(set(load_map(self.kb)[self.summary]['sources']), set(map(source_uri, raws)))
         self.assertEqual({r['id'] for r in read_store(default_review_path(self.kb), self.kb)}, set(raws))
 
-    def test_mixed_install_readonly_diagnostic_and_write_refusal(self):
+    def copy_skill(self):
         import shutil
-        initialize_kb(self.kb)
         skill = self.root / 'mixed'
         for name in ['scripts', 'templates', 'references']:
             shutil.copytree(ROOT / name, skill / name)
         for name in ['requirements.txt', 'SKILL.md']:
             shutil.copy2(ROOT / name, skill / name)
+        return skill
+
+    def test_missing_modules_are_reported_before_upgrade_imports(self):
+        initialize_kb(self.kb)
+        before = snapshot(self.kb)
+        skill = self.copy_skill()
+        missing = ['okf_metadata.py', 'wiki_grants.py', 'wiki_storage.py', 'wiki_lint_plan.py']
+        for name in missing:
+            (skill / 'scripts' / name).unlink()
+        for args in [(), ('--deep',), ('--apply', '--authorized')]:
+            proc = self.cli('upgrade_check', *args, skill=skill, code=1)
+            report = json.loads(proc.stdout)
+            self.assertEqual(report['blocked_operations'], ['write'])
+            for name in missing:
+                self.assertIn('scripts/' + name, report['reason'])
+            self.assertNotIn('Traceback', proc.stderr)
+        self.assertEqual(snapshot(self.kb), before)
+
+    def test_mixed_install_readonly_diagnostic_and_write_refusal(self):
+        initialize_kb(self.kb)
+        skill = self.copy_skill()
         with (skill / 'references/golden-sample.md').open('a') as out:
             out.write('\n')
         before = snapshot(self.kb)
@@ -364,3 +385,116 @@ class UpgradeSafetyTests(unittest.TestCase):
                 resolve_path(a, a / 'index.md', other.name)
         with self.assertRaises(ValueError):
             resolve_path(a, a / 'index.md', 'CAFÉ.md')
+
+    def test_write_guard_reports_unreadable_dependency_without_partial_edits(self):
+        initialize_kb(self.kb)
+        (self.kb / 'raw/bad.md').write_bytes(b'\xff\xfeinvalid')
+        self.cite('../../raw/bad.md')
+        before = snapshot(self.kb)
+        proc = self.cli('lint_wiki', '--fix', '--lint-files', self.summary, code=2)
+        self.assertIn('raw/bad.md', proc.stderr)
+        self.assertIn('UTF-8', proc.stderr)
+        self.assertNotIn('Traceback', proc.stderr)
+        preview = self.cli('upgrade_check', '--write-path', self.summary, code=1)
+        self.assertIn('raw/bad.md', json.loads(preview.stdout)['error'])
+        self.assertEqual(snapshot(self.kb), before)
+
+    def test_pending_upgrade_notice_is_not_repeated_by_write_guards(self):
+        initialize_kb(self.kb)
+        self.state.unlink()
+        for proc in (self.cli('ingest_raw', '--text', 'Sample', '--title', 'test'),
+                     self.cli('lint_wiki', '--fix')):
+            self.assertEqual(proc.stderr.count('upgrade diagnostics available'), 1, proc.stderr)
+
+    def test_incomplete_html_snapshot_blocks_existing_and_new_grants(self):
+        initialize_modern(self.kb)
+        relative = 'raw/a.md'
+        raw = self.kb / relative
+        self.cite(source_uri(relative))
+        raw.write_text(page('source-material', 'A', 'Saved body', source_media_type='text/html'))
+        before = snapshot(self.kb)
+        self.assertIn('升级阻断', self.cli('bind_source', self.summary, relative, code=2).stderr)
+        self.assertEqual(snapshot(self.kb), before)
+
+        raw.write_text(page('source-material', 'A', 'Saved body'))
+        bind(self.kb, self.summary, relative)
+        asset = 'raw/assets/capture.html'
+        (self.kb / asset).write_bytes(b'<p>Saved body</p>')
+        for value in (None, '', 42, asset):
+            with self.subTest(snapshot=value):
+                fields = {} if value is None else {'source_snapshot': value}
+                raw.write_text(page('source-material', 'A', 'Saved body', source_media_type='text/html', **fields))
+                before = snapshot(self.kb)
+                proc = self.cli('lint_wiki', '--lint-files', relative, '--fail-on', 'error', '--details', code=1)
+                self.assertIn('source_snapshot_sha256' if value == asset else 'source_snapshot', proc.stdout)
+                row, = deep_check(self.kb)[0]['historical-html']['details']
+                self.assertEqual(row['status'], 'missing-material')
+                self.assertNotIn('fingerprint', row)
+                self.assertEqual(affected_writes(self.kb, [self.summary]), [self.summary])
+                proc = self.cli('bind_source', self.summary, relative, '--renew', code=2)
+                self.assertIn('升级阻断', proc.stderr)
+                self.assertEqual(snapshot(self.kb), before)
+        self.cli('lint_wiki', '--fix', '--lint-files', self.summary, code=2)
+        self.assertEqual(snapshot(self.kb), before)
+
+    def test_html_decode_failure_has_no_confirmation_fingerprint(self):
+        from wiki_html import scan_html
+        initialize_kb(self.kb)
+        asset = 'raw/assets/capture.html'
+        data = b'\xff'
+        (self.kb / asset).write_bytes(data)
+        for encoding in ('bogus-codec', None, 'utf-8'):
+            with self.subTest(encoding=encoding):
+                (self.kb / 'raw/a.md').write_text(page('source-material', 'A', 'Saved body',
+                    source_media_type='text/html', source_snapshot=asset, source_encoding=encoding,
+                    source_snapshot_sha256=hashlib.sha256(data).hexdigest()))
+                before = snapshot(self.kb)
+                rows, errors = scan_html(self.kb, {})
+                self.assertFalse(errors)
+                row, = rows
+                self.assertEqual(row['status'], 'missing-material')
+                self.assertNotIn('fingerprint', row)
+                self.assertIn('reason', row)
+                self.assertEqual(snapshot(self.kb), before)
+
+    def test_missing_html_path_is_unconfirmable_in_preview_and_write_guard(self):
+        initialize_kb(self.kb)
+        raw = self.kb / 'raw/missing.md'
+        raw.write_text(page('source-material', 'Missing', 'Saved body', source_media_type='text/html'))
+        self.cite('../../raw/missing.md')
+        before = snapshot(self.kb)
+        result = json.loads(self.cli('upgrade_check', '--deep', '--write-path', self.summary).stdout)
+        row, = result['steps']['historical-html']['details']
+        self.assertEqual(row['status'], 'missing-material')
+        self.assertNotIn('fingerprint', row)
+        self.assertEqual(result['affected_writes'], [self.summary])
+        self.assertIn('historical-html', result['pending'])
+        self.cli('lint_wiki', '--fix', '--lint-files', self.summary, code=2)
+        self.assertEqual(snapshot(self.kb), before)
+
+    def test_054_html_acknowledgement_survives_with_identical_parser(self):
+        from wiki_html import parser_fingerprint
+        raw = self.old_html()
+        original = raw.read_bytes()
+        previous = self.root / 'previous'
+        extract_legacy_skill('40cb253', previous)
+        preview = json.loads(self.cli('upgrade_check', '--deep', skill=previous).stdout)
+        row, = preview['steps']['historical-html']['details']
+        self.assertEqual(row['status'], 'difference')
+        self.cli('upgrade_check', '--apply', '--authorized', '--accept-html-diff',
+                 row['fingerprint'], skill=previous)
+        # Archived CLIs can use a separate interpreter. An interpreter change
+        # deliberately changes the parser fingerprint and requires a new review.
+        old_parser = subprocess.check_output(
+            [skill_python(previous), '-c', 'from wiki_html import parser_fingerprint; print(parser_fingerprint())'],
+            cwd=previous / 'scripts', text=True).strip()
+        current = self.apply()
+        new, = current['steps']['historical-html']['details']
+        if old_parser == parser_fingerprint():
+            self.assertEqual(new['status'], 'acknowledged')
+            self.assertEqual(new['fingerprint'], row['fingerprint'])
+            self.assertFalse(current['pending'])
+        else:
+            self.assertEqual(new['status'], 'difference')
+            self.assertIn('historical-html', current['pending'])
+        self.assertEqual(raw.read_bytes(), original)

@@ -1,13 +1,15 @@
 """Shared knowledge-base target inventory and link resolution.
 
 Markdown syntax parsing lives in markdown_links; diagnostics and repairs live
-in lint_wiki. This module only locates targets and same-root candidates.
+in wiki_lint_links. This module only locates targets and same-root candidates.
 """
 import re
 import urllib.parse
 from collections import defaultdict
 from pathlib import Path
 
+from okf_metadata import bundle_version
+from wiki_grants import LocalSourceResolver
 from markdown_links import mask_non_prose, unescape_target
 from wiki_config import resolve_within, SchemaError
 from wiki_sources import walk_visible_files
@@ -18,7 +20,7 @@ def build_target_index(kb_dir, schema):
     if (base / schema['paths']['wiki']).is_symlink():
         raise SchemaError('wiki 包根不得为符号链接')
     version_cache = {}
-    version = __import__('okf_metadata').bundle_version(base, version_cache)
+    version = bundle_version(base, version_cache)
     if version not in ('0.2', '0.3'):
         raise SchemaError('不支持的 okf_version；保留原值，未使用旧版路径回退')
     by_relative = {}
@@ -43,7 +45,6 @@ def build_target_index(kb_dir, schema):
             by_name[resolved.name.casefold()].append(relative)
             by_stem[resolved.stem.casefold()].append(relative)
 
-    from wiki_local_sources import LocalSourceResolver
     return {
         "local_sources": LocalSourceResolver(base),
         "directory_entries": {},

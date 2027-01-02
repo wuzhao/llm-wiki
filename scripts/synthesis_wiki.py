@@ -6,7 +6,8 @@ import re
 from pathlib import Path
 
 from markdown_links import mask_non_prose
-from wiki_config import SchemaError, load_schema, validate_structure
+from wiki_config import SchemaError, load_schema
+from wiki_upgrade import preflight
 from wiki_links import build_target_index, resolve_standard_link
 from wiki_metadata import body_sha256
 from wiki_provenance import ProvenanceGraph
@@ -218,7 +219,7 @@ def main():
     try:
         schema = load_schema()
         base = Path(args.kb_dir).resolve()
-        missing = validate_structure(base, schema)
+        missing = preflight(base, schema)
         if missing:
             parser.error("知识库结构不完整: " + ", ".join(missing))
         result = build_plan(base, schema, force=args.force, details=args.details)

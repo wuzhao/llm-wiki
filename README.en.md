@@ -1,6 +1,6 @@
 # LLM Wiki
 
-![Version](https://img.shields.io/badge/version-0.5.4-blue.svg) ![License](https://img.shields.io/badge/license-MIT-green.svg)
+![Version](https://img.shields.io/badge/version-0.5.5-blue.svg) ![License](https://img.shields.io/badge/license-MIT-green.svg)
 
 [简体中文](README.md) | **English**
 
@@ -78,7 +78,7 @@ Automatic discovery depends on the agent; existing installations elsewhere can a
 - **Upgrade prompt**: immediately after replacing an installation (including first use after manual replacement), ask your agent: "Upgrade llm-wiki and run incremental checks on my-wiki/."
 - **Read-only diagnostics and reuse**: runs local read-only checks first, reporting pending actions, reused reviews, and invalidation reasons before reviewing affected claims; missing, corrupt, or widely invalidated records require an explanation and workload estimate first, and persisting progress needs explicit authorization (restore a complete install before proceeding after a mixed install or downgrade).
 - **Independent format versions**: new wikis default to OKF 0.3, while existing wikis declaring 0.2 or no format stay on 0.2; installation, upgrades, and safe repairs never force format conversions or bulk-rewrite historical originals or generation versions.
-- **Details**: see [Upgrade and recovery](references/upgrade-policy.md), [Incremental upgrade checks](references/review-workflow.md#升级增量检查), [Optional OKF adaptation](references/upgrade-policy.md#可选-okf-格式适配), and [CHANGELOG.md](CHANGELOG.md).
+- **Details**: see [Upgrade and recovery](references/upgrade-policy.md), [Incremental upgrade checks](references/upgrade-policy.md#升级增量检查), [Optional OKF adaptation](references/upgrade-policy.md#可选-okf-格式适配), and [CHANGELOG.md](CHANGELOG.md).
 
 ## Quick start
 
@@ -222,7 +222,7 @@ The wiki persists outside chat sessions as Markdown pages with YAML metadata at 
 The dynamic catalog is generated from current pages for browsing, while the index keeps handwritten notes and the overview summarizes coverage.
 
 - **Full backups and external review storage**: back up the complete wiki directory (including `.llm-wiki/`, attachments, and logs; logs summarize changes and do not replace file history). Evidence reviews default to a separate `.llm-wiki-reviews/` directory outside the wiki (partitioned by resolved absolute path), so copying the wiki folder alone will not include them.
-- **Relocation and path changes**: moving a wiki to a new path may prevent automatic discovery of old review records. Back up external local source files and old review records together, validate them read-only to confirm ownership, and explicitly import valid items; missing records do not mean all reviews are invalid (see [Review storage and import](references/review-workflow.md#升级增量检查)).
+- **Relocation and path changes**: moving a wiki to a new path may prevent automatic discovery of old review records. Back up external local source files and old review records together, validate them read-only to confirm ownership, and explicitly import valid items; missing records do not mean all reviews are invalid (see [Review storage and import](references/upgrade-policy.md#升级增量检查)).
 - **OKF 0.3 package boundaries**: `wiki/` is the package root, so ordinary links cannot reach `raw/`; referencing `raw/` originals requires per-page, per-source explicit authorization via stable source URIs stored in `.llm-wiki/`.
 - **Authorization expiry and renewal**: manual edits or `lint --fix` body-link repairs expire affected authorizations, requiring diff review and per-source renewal (authorization is separate from evidence review); see [OKF profile](references/okf-frontmatter.md), [Local source associations](references/upgrade-policy.md#本地来源关联), and [Lint policy](references/lint-policy.md).
 

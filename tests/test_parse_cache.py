@@ -28,7 +28,7 @@ class ParseCacheTests(unittest.TestCase):
             with patch.object(WikiSnapshot, 'parse', autospec=True, side_effect=WikiSnapshot.parse) as lookups, \
                     patch('wiki_sources.split_frontmatter', side_effect=parse), \
                     patch('wiki_scan.split_frontmatter', side_effect=parse), \
-                    patch('lint_wiki.split_frontmatter', side_effect=parse), \
+                    patch('wiki_lint_checks.split_frontmatter', side_effect=parse), \
                     patch('sys.argv', ['lint_wiki.py', str(kb), '--lint-files', 'wiki/concepts/a.md']), \
                     contextlib.redirect_stdout(io.StringIO()):
                 main()

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.5
+
+- Separate lint checks, link repairs and planning from the CLI. Reuse the same planner for upgrade diagnostics.
+- Remove circular imports from metadata parsing, storage, grants and upgrade protection.
+- Preserve compatible review records and HTML acknowledgements. Report missing HTML snapshot paths as missing material.
+- Diagnose missing installation scripts before startup and unreadable dependencies before writes. Flag incomplete HTML captures in lint and withhold confirmation fingerprints on extraction failures.
+- Consolidate migration, relocation and recovery instructions in the [upgrade policy](references/upgrade-policy.md).
+- Verified repeat upgrades and subsequent writes from 13 archived releases. Replayed local HTTP ingestion, pasted text, conflicting evidence, deferred concepts and alias reuse on macOS.
+
 ## 0.5.4
 
 - Preserve compatible reviews across diagnostic changes and check the full source access and upgrade code at release time.

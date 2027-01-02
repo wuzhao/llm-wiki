@@ -1,26 +1,11 @@
-"""File writes that preserve existing content on preparation failures."""
-import fcntl
+"""Guarded repair plans and exclusive creation of new material."""
 import os
-import stat
-import tempfile
 from dataclasses import dataclass
-from functools import wraps
 from pathlib import Path
 
 from wiki_config import SchemaError, resolve_within
-
-
-def serialized_write(function):
-    """Lock the stable KB directory across read, merge and atomic replacement."""
-    @wraps(function)
-    def locked(kb, *args, **kwargs):
-        fd = os.open(kb, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX)
-            return function(kb, *args, **kwargs)
-        finally:
-            os.close(fd)
-    return locked
+from wiki_storage import atomic_write_text, serialized_write
+from wiki_upgrade import guard
 
 
 @dataclass
@@ -29,8 +14,7 @@ class WritePlan:
     originals: dict
 
     def apply(self, kb_dir, written, upgrade_repair=False):
-        from wiki_upgrade import guard
-        guard(kb_dir, write=True, paths=self.replacements, repair=upgrade_repair)
+        guard(kb_dir, write=True, paths=self.replacements, repair=upgrade_repair, notify=False)
         # Validate the complete plan before changing any page. Recheck each page
         # at commit time as well, so stale scans do not overwrite intervening edits.
         for relative in self.replacements:
@@ -55,23 +39,6 @@ def checked_destination(kb_dir, relative):
     if resolved.exists() and not resolved.is_file():
         raise SchemaError(f"写入目标不是普通文件: {relative}")
     return resolved
-
-
-def atomic_write_text(path, content):
-    """Write a complete sibling temporary file before replacing the destination."""
-    path = Path(path)
-    descriptor, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as output:
-            if path.exists():
-                os.fchmod(output.fileno(), stat.S_IMODE(path.stat().st_mode))
-            output.write(content)
-            output.flush()
-            os.fsync(output.fileno())
-        os.replace(temporary, path)
-    finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
 
 
 def create_unique_text(directory, base_name, content):

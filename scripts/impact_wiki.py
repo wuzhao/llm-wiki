@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 
 from wiki_links import build_target_index, resolve_standard_link
-from wiki_config import SchemaError, load_schema, resolve_within, validate_structure
+from wiki_config import SchemaError, load_schema, resolve_within
+from wiki_upgrade import preflight
 from wiki_metadata import body_sha256
 from wiki_fragments import select_fragments
 from wiki_provenance import ProvenanceGraph
@@ -20,7 +21,7 @@ def main():
     base = Path(args.kb_dir).resolve()
     try:
         schema = load_schema()
-        missing = validate_structure(base, schema)
+        missing = preflight(base, schema)
         if missing:
             parser.error("知识库结构不完整: " + ", ".join(missing))
         index = build_target_index(base, schema)

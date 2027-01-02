@@ -19,9 +19,10 @@ except ImportError as exc:
         f"{Path(__file__).resolve().parents[1] / 'requirements.txt'} 中的依赖。"
     ) from exc
 
-from wiki_config import SchemaError, infer_document_type, load_schema, resolve_within, skill_version, validate_structure
+from wiki_config import SchemaError, infer_document_type, load_schema, resolve_within, skill_version
+from wiki_upgrade import guard, preflight
 from wiki_io import checked_destination, create_unique_bytes, create_unique_text
-from wiki_html import extract_html
+from wiki_html import HTML_MEDIA_TYPES, extract_html
 from wiki_metadata import body_sha256, content_sha256
 from wiki_sources import document_content_hash, raw_inventory, source_identity, source_locator
 
@@ -46,7 +47,7 @@ def fetch_url_content(url, limits, capture=None):
         if len(data) > limits["max_source_bytes"]:
             raise ValueError("URL 内容超过 max_source_bytes")
         encoding = response.headers.get_content_charset()
-        if not encoding and media_type in {"text/html", "application/xhtml+xml"}:
+        if not encoding and media_type in HTML_MEDIA_TYPES:
             match = re.search(br'charset\s*=\s*[\x22\x27]?([a-zA-Z0-9._-]+)', data[:4096], re.I)
             if match:
                 encoding = match.group(1).decode("ascii")
@@ -55,7 +56,7 @@ def fetch_url_content(url, limits, capture=None):
     if capture is not None:
         capture.update(data=data, media_type=media_type, resolved_url=resolved_url,
                        encoding=encoding or "utf-8-sig")
-    if media_type not in {"text/html", "application/xhtml+xml"}:
+    if media_type not in HTML_MEDIA_TYPES:
         return text, ""
     return extract_html(text, resolved_url)
 
@@ -79,9 +80,8 @@ def raw_lock(directory):
 
 
 def store_material(kb_dir, raw_destination, base_name, content, metadata, capture, schema):
-    from wiki_upgrade import guard
-    guard(kb_dir, write=True)
     """Serialize inventory checks and writes so identical retries do not duplicate raw."""
+    guard(kb_dir, write=True, notify=False)
     with raw_lock(raw_destination):
         documents, latest, errors = raw_inventory(kb_dir, schema)
         if errors:
@@ -146,7 +146,7 @@ def store_material(kb_dir, raw_destination, base_name, content, metadata, captur
                     raise SchemaError("原始响应快照目录越出 assets")
                 created_month = not month_directory.exists()
                 month_directory.mkdir(exist_ok=True)
-                extension = ".html" if capture["media_type"] in {"text/html", "application/xhtml+xml"} else ".txt"
+                extension = ".html" if capture["media_type"] in HTML_MEDIA_TYPES else ".txt"
                 digest = hashlib.sha256(capture["data"]).hexdigest()
                 destination = checked_destination(kb_dir, f"{relative_month}/source-{digest}{extension}")
                 if not destination.exists() or destination.read_bytes() != capture["data"]:
@@ -195,7 +195,7 @@ def main():
     except SchemaError as exc:
         parser.error(str(exc))
     
-    missing = validate_structure(kb_dir, schema)
+    missing = preflight(kb_dir, schema)
     if missing:
         parser.error("知识库结构不完整: " + ", ".join(missing) + "；请先执行初始化 workflow")
 
@@ -284,7 +284,7 @@ def main():
     print(filepath)
     from okf_metadata import bundle_version
     if bundle_version(args.kb_dir) == '0.3':
-        from wiki_local_sources import source_uri
+        from wiki_grants import source_uri
         relative = filepath.resolve().relative_to(Path(args.kb_dir).resolve()).as_posix()
         print('本地来源 URI: ' + source_uri(relative) + '；建页后运行 bind_source.py 显式关联', file=sys.stderr)
 

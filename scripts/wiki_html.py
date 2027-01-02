@@ -11,6 +11,9 @@ from wiki_metadata import body_sha256, split_frontmatter
 from wiki_sources import walk_visible_files
 
 
+HTML_MEDIA_TYPES = {'text/html', 'application/xhtml+xml'}
+
+
 def extract_html(text, url):
     parser = ArticleTextParser(url)
     parser.feed(text)
@@ -21,6 +24,21 @@ def extract_html(text, url):
 def is_html(meta):
     return ('html' in str(meta.get('source_media_type', '')).lower()
             or str(meta.get('source_snapshot', '')).lower().endswith(('.html', '.htm')))
+
+
+def snapshot_source(base, meta, assets_dir='raw/assets'):
+    """Validate the capture location and mandatory HTML digest without extracting text."""
+    snapshot = meta.get('source_snapshot')
+    if not isinstance(snapshot, str) or not snapshot:
+        raise ValueError('缺少有效的原始响应快照路径 source_snapshot')
+    source = resolve_within(base, snapshot)
+    assets = Path(base).resolve() / assets_dir
+    if assets.is_symlink() or not source.is_relative_to(assets) or not source.is_file():
+        raise ValueError('快照不在 assets 内或文件不存在')
+    expected = meta.get('source_snapshot_sha256')
+    if is_html(meta) and not expected:
+        raise ValueError('HTML 原始响应快照缺少指纹 source_snapshot_sha256')
+    return source, expected
 
 
 def parser_fingerprint():
@@ -34,25 +52,24 @@ def parser_fingerprint():
 
 def check_html(base, relative, meta, body, raw_bytes, parser_id, accepted=(), previous=None):
     """Only a successful local comparison can produce a confirmable difference."""
+    if not is_html(meta):
+        return None
     row = {'path': relative, 'status': 'missing-material'}
     try:
         if 'body_sha256' in meta and body_sha256(body) != meta['body_sha256']:
             raise ValueError('raw 正文指纹不符')
-        source = resolve_within(base, meta['source_snapshot'])
-        assets = base / 'raw/assets'
-        if assets.is_symlink() or not source.is_relative_to(assets) or not source.is_file():
-            raise ValueError('快照不在 raw/assets 内或文件不存在')
+        source, expected = snapshot_source(base, meta)
         data = source.read_bytes()
         digest = hashlib.sha256(data).hexdigest()
-        if digest != meta.get('source_snapshot_sha256'):
+        if digest != expected:
             raise ValueError('原始字节指纹不符')
         identity = [relative, hashlib.sha256(raw_bytes).hexdigest(), digest, parser_id]
         token = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
-        row['fingerprint'] = token
         if previous and previous.get('fingerprint') == token and previous.get('status') == 'verified':
-            return {**row, 'status': 'verified'}
+            return {**row, 'status': 'verified', 'fingerprint': token}
         extracted, _ = extract_html(data.decode(meta.get('source_encoding', 'utf-8')),
                                     meta.get('resolved_url', meta.get('source_url', '')))
+        row['fingerprint'] = token
         if extracted.strip() == body.strip():
             row['status'] = 'verified'
         else:
@@ -124,10 +141,10 @@ def scan_html(base, previous, confirm=(), conflicts=None):
                 raise ValueError(error)
             # Reuse this scan for sync diagnostics without retaining raw bodies.
             inventory[relative] = {'metadata': meta, 'body': hashlib.sha256(body.encode()).digest()}
-            if not is_html(meta):
-                continue
-            metadata[relative] = meta
-            rows[relative] = check_html(base, relative, meta, body, raw, parser_id, accepted, cache.get(relative))
+            row = check_html(base, relative, meta, body, raw, parser_id, accepted, cache.get(relative))
+            if row is not None:
+                metadata[relative] = meta
+                rows[relative] = row
         except (OSError, ValueError, RuntimeError) as exc:
             errors[relative] = str(exc)
     # A verified successor can retire an unused extraction, never a broken original.
